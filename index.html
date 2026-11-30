@@ -232,7 +232,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
         <input type="url" id="sheetUrl" value="https://docs.google.com/spreadsheets/d/1t_SQXnZzJknCXTkuYF4mqCd_WNDzJfi3mlTHQsiM_W0/edit?gid=688838427#gid=688838427" style="width:100%;padding:10px 12px;border:1px solid #d0d5dd;border-radius:8px;font-size:13px;margin-bottom:14px;box-sizing:border-box;">
         <button class="btn btn-secondary" id="syncBtn" onclick="syncFromSheet({refreshUI:true})">🔄 Google Sheets'ten Veriyi Çek</button>
         <span id="lastSyncInfo" style="font-size:12px;color:#667085;margin-left:12px;"></span>
-        <p style="font-size:12px;color:#aaa;margin-top:18px;">Tablo, <strong>"Bağlantıya sahip herkes görüntüleyebilir"</strong> olarak paylaşılmış olmalıdır. İlk sayfadaki (gid ile belirtilen) sekme okunur.<br>Beklenen 15 başlık:<br><strong>Yıl, Bölge, Ürün, İl, Ay, Yönetici, Bütçe, Satış, Ürün Adı, Ürün Grubu, TKK Bölge, Bakiye, Sipariş, Cari Hesap Adı, Dağıtım Kanalı</strong><br>GÜBRETAŞ Tüketim Analizi ekranı için ek (opsiyonel) 2 başlık:<br><strong>TÜKETİM MİKTARI, KOOPERATİF ADI</strong></p>
+        <p style="font-size:12px;color:#667085;margin-top:14px;line-height:1.6;"><strong>Veri çekilemiyorsa (Failed to fetch):</strong> Google Sheets'te <em>Dosya → Paylaş → Web'de yayınla</em> ile ilgili sayfayı <strong>CSV</strong> olarak yayınlayıp çıkan bağlantıyı yukarıdaki kutuya yapıştırın; büyük tablolarda en kararlı yöntemdir.<br>Acil yedek: <label style="cursor:pointer;color:#3b82f6;text-decoration:underline;">dosyadan yükle (.xlsx / .csv)<input type="file" id="fallbackFile" accept=".xlsx,.xls,.csv" style="display:none" onchange="syncFromFile(this.files[0]);this.value=''"></label></p>
+        <p style="font-size:12px;color:#aaa;margin-top:18px;">Tablo, <strong>"Bağlantıya sahip herkes görüntüleyebilir"</strong> olarak paylaşılmış olmalıdır. İlk sayfadaki (gid ile belirtilen) sekme okunur.<br>Beklenen 15 başlık:<br><strong>Yıl, Bölge, Ürün, İl, Ay, Yönetici, Bütçe, Satış, Ürün Adı, Ürün Grubu, TKK Bölge, Bakiye, Sipariş, Cari Hesap Adı, Dağıtım Kanalı</strong><br>Ek (opsiyonel) başlıklar:<br><strong>TÜKETİM MİKTARI, KOOPERATİF ADI</strong> (Tüketim Analizi) • <strong>Satış Tarihi</strong> (Anlık Satışlar takvimi, GG.AA.YYYY)</p>
       </div>
       <div id="uploadMsg"></div>
       <div id="uploadProgressWrap" class="hidden" style="margin:12px 0 18px;background:#eef1f4;border-radius:10px;overflow:hidden;height:24px;">
@@ -249,7 +250,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
 </div>
 
 <div id="satisView" class="hidden">
-  <div class="topbar"><h1 id="salesTopTitle">📊 Satış Analiz Dashboard</h1><div class="topbar-actions"><span class="user">Satış</span><button class="btn btn-sm" id="pdfExportBtn" onclick="exportDashboardPDF()">📄 PDF olarak indir</button><button id="budgetPageBtn" class="btn btn-sm" onclick="showBudgetRealizationPage()">📋 Bütçe Gerçekleşme</button><button id="balancePageBtn" class="btn btn-sm" onclick="showSalesBalancePage()">📊 Satış Bakiye Raporu</button><button id="consumptionPageBtn" class="btn btn-sm" onclick="showConsumptionPage()">🌾 GÜBRETAŞ Tüketim Analizi</button><button class="btn btn-sm btn-secondary" onclick="logout()">Çıkış</button></div></div>
+  <div class="topbar"><h1 id="salesTopTitle">📊 Satış Analiz Dashboard</h1><div class="topbar-actions"><span class="user">Satış</span><button class="btn btn-sm" id="pdfExportBtn" onclick="exportDashboardPDF()">📄 PDF olarak indir</button><button id="budgetPageBtn" class="btn btn-sm" onclick="showBudgetRealizationPage()">📋 Bütçe Gerçekleşme</button><button id="livePageBtn" class="btn btn-sm" onclick="showLiveSalesPage()">📅 Anlık Satışlar</button><button id="balancePageBtn" class="btn btn-sm" onclick="showSalesBalancePage()">📊 Satış Bakiye Raporu</button><button id="consumptionPageBtn" class="btn btn-sm" onclick="showConsumptionPage()">🌾 GÜBRETAŞ Tüketim Analizi</button><button class="btn btn-sm btn-secondary" onclick="logout()">Çıkış</button></div></div>
   <div class="container">
     <div id="noDataBanner" class="no-data-banner hidden"><strong>📭 Henüz veri yüklenmemiş</strong><br>Admin kullanıcısı tarafından veri yüklenmesi gerekmektedir.</div>
     <div id="dashboardContent">
@@ -305,6 +306,25 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
         <div class="budget-list-card"><div id="consumptionRegionPage"></div></div>
         <div class="budget-list-card"><div id="consumptionTkkPage"></div></div>
         <div class="budget-list-card"><div id="consumptionIlPage"></div></div>
+      </div>
+      <div id="livePageContent" class="hidden">
+        <div class="budget-page-head">
+          <div>
+            <div class="budget-page-title">📅 Anlık Satışlar</div>
+            <div id="liveFilterInfo" class="budget-page-subtitle"></div>
+          </div>
+          <div class="live-nav">
+            <button class="btn btn-sm btn-secondary" onclick="liveShiftMonth(-1)" title="Önceki ay">‹</button>
+            <select id="liveMonth" onchange="liveMonthChanged()"></select>
+            <select id="liveYear" onchange="liveMonthChanged()"></select>
+            <button class="btn btn-sm btn-secondary" onclick="liveShiftMonth(1)" title="Sonraki ay">›</button>
+            <button class="btn btn-sm btn-secondary" onclick="liveGoLatest()">Son satış ayı</button>
+            <button class="btn btn-sm btn-secondary" onclick="renderLiveSalesPage()">↻ Yenile</button>
+          </div>
+        </div>
+        <div class="budget-kpi-grid" id="liveKpiGrid"></div>
+        <div class="live-card"><div id="liveCalendar"></div></div>
+        <div class="live-card"><div id="liveDayDetail"></div></div>
       </div>
       <div id="kpiArea" class="kpi-area"></div>
       <div class="chart-grid">
@@ -576,12 +596,20 @@ function getSheetUrl() {
 }
 
 function sheetExportUrls(url) {
-  const id = (url.match(/\/d\/([a-zA-Z0-9-_]+)/) || [])[1];
-  if (!id) throw new Error('Geçerli bir Google Sheets bağlantısı girin.');
   const gid = (url.match(/[#&?]gid=(\d+)/) || [])[1];
   const g = gid ? '&gid=' + gid : '';
+  const pub = (url.match(/\/d\/e\/([a-zA-Z0-9-_]+)/) || [])[1];
+  if (pub) { // "Web'de yayınla" bağlantısı
+    const pb = 'https://docs.google.com/spreadsheets/d/e/' + pub + '/pub?output=csv&single=true' + g;
+    return { xlsx: null, csv: [pb] };
+  }
+  const id = (url.match(/\/d\/([a-zA-Z0-9-_]+)/) || [])[1];
+  if (!id) throw new Error('Geçerli bir Google Sheets bağlantısı girin.');
   const base = 'https://docs.google.com/spreadsheets/d/' + id;
-  return { xlsx: base + '/export?format=xlsx', csv: [base + '/export?format=csv' + g, base + '/gviz/tq?tqx=out:csv' + g] };
+  return {
+    xlsx: base + '/export?format=xlsx',
+    csv: [base + '/export?format=csv' + g, base + '/gviz/tq?tqx=out:csv' + g]
+  };
 }
 
 function sheetHasHeaders(sheet) {
@@ -593,34 +621,58 @@ function sheetHasHeaders(sheet) {
 }
 
 // Önce xlsx (ham sayısal değerler, Excel yüklemesiyle birebir aynı); olmazsa CSV (biçimlendirilmiş metin).
+async function fetchWithTimeout(u, ms) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ms);
+  try { return await fetch(u, { cache: 'no-store', signal: ctrl.signal }); }
+  catch (e) { if (e && e.name === 'AbortError') throw new Error('zaman aşımı (' + Math.round(ms / 1000) + ' sn)'); throw e; }
+  finally { clearTimeout(t); }
+}
+
 async function fetchSheetWorkbookSheet(url) {
   const urls = sheetExportUrls(url);
-  let lastErr = null;
-  try {
-    const res = await fetch(urls.xlsx, { cache: 'no-store' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const buf = await res.arrayBuffer();
-    const sig = new Uint8Array(buf.slice(0, 2));
-    if (sig[0] !== 0x50 || sig[1] !== 0x4B) throw new Error('Tablo herkese açık değil (xlsx yerine giriş sayfası döndü).');
-    updateUploadProgress(10, 'Excel verisi çözümleniyor...');
-    await new Promise(r => setTimeout(r, 0));
-    const wb = XLSX.read(buf, { type: 'array', dense: true });
-    const name = wb.SheetNames.find(n => sheetHasHeaders(wb.Sheets[n]));
-    if (!name) throw new Error('Beklenen başlıkları içeren sayfa bulunamadı.');
-    return { sheet: wb.Sheets[name], source: 'xlsx' };
-  } catch (e) { lastErr = e; console.warn('xlsx indirme başarısız, CSV deneniyor:', e); }
-  for (const cand of urls.csv) {
+  const attempts = [];
+  const note = (label, e) => { attempts.push(label + ': ' + (e && e.message ? e.message : e)); console.warn(label, e); };
+
+  if (urls.xlsx) {
+    for (let i = 1; i <= 2; i++) {
+      try {
+        updateUploadProgress(3, 'Excel verisi indiriliyor (büyük tablolarda 1-2 dk sürebilir)...');
+        const res = await fetchWithTimeout(urls.xlsx, 180000);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const buf = await res.arrayBuffer();
+        const sig = new Uint8Array(buf.slice(0, 2));
+        if (sig[0] !== 0x50 || sig[1] !== 0x4B) throw new Error('xlsx yerine web sayfası döndü (tablo herkese açık değil ya da çok büyük)');
+        updateUploadProgress(10, 'Excel verisi çözümleniyor...');
+        await new Promise(r => setTimeout(r, 0));
+        const wb = XLSX.read(buf, { type: 'array', dense: true });
+        const name = wb.SheetNames.find(n => sheetHasHeaders(wb.Sheets[n]));
+        if (!name) throw new Error('Beklenen başlıkları içeren sayfa bulunamadı');
+        return { sheet: wb.Sheets[name], source: 'xlsx' };
+      } catch (e) {
+        note('xlsx indirme' + (i > 1 ? ' (2. deneme)' : ''), e);
+        if (/başlık|bulunamadı/.test(String(e && e.message))) break; // tekrar denemenin anlamı yok
+        if (i < 2) await new Promise(r => setTimeout(r, 2500));
+      }
+    }
+  }
+  const csvNames = ['CSV dışa aktarma', 'CSV (gviz)'];
+  for (let i = 0; i < urls.csv.length; i++) {
     try {
-      const res = await fetch(cand, { cache: 'no-store' });
+      updateUploadProgress(5, 'CSV verisi indiriliyor...');
+      const res = await fetchWithTimeout(urls.csv[i], 120000);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const text = (await res.text()).replace(/^\uFEFF/, '');
-      if (/^\s*<(!doctype|html)/i.test(text)) throw new Error('Tablo herkese açık değil (giriş sayfası döndü).');
-      if (!text.trim()) throw new Error('Tablo boş döndü.');
+      if (/^\s*<(!doctype|html)/i.test(text)) throw new Error('giriş/hata sayfası döndü (tablo herkese açık değil)');
+      if (!text.trim()) throw new Error('boş yanıt');
       const wb = XLSX.read(text, { type: 'string', raw: true, dense: true });
-      return { sheet: wb.Sheets[wb.SheetNames[0]], source: 'csv' };
-    } catch (e) { lastErr = e; }
+      const sh = wb.Sheets[wb.SheetNames[0]];
+      if (!sheetHasHeaders(sh)) throw new Error('beklenen başlıklar bulunamadı');
+      return { sheet: sh, source: 'csv' };
+    } catch (e) { note(csvNames[i] || 'CSV', e); }
   }
-  throw new Error('Google Sheets verisi alınamadı. Tablonun "Bağlantıya sahip herkes görüntüleyebilir" olarak paylaşıldığından ve internet bağlantısından emin olun. (' + (lastErr && lastErr.message ? lastErr.message : lastErr) + ')');
+  throw new Error('Google Sheets verisi alınamadı. Denemeler → ' + attempts.join(' | ') +
+    '. "Failed to fetch" genellikle şunlardan biridir: (1) Google\'ın indirme limiti veya büyük dosyada zaman aşımı (birkaç dakika sonra tekrar deneyin), (2) VPN / güvenlik duvarı / tarayıcı eklentisinin docs.google.com\'u engellemesi, (3) sayfanın kısıtlı bir önizleme (iframe) içinde açılması.');
 }
 
 function updateSyncInfo() {
@@ -647,11 +699,14 @@ async function syncFromSheet(opts) {
       if (!ok) throw new Error('Tarayıcı veri alanı açılamadı.');
     }
     const url = getSheetUrl();
-    updateUploadProgress(2, 'Google Sheets verisi indiriliyor...');
-    const fetched = await fetchSheetWorkbookSheet(url);
+    let fetched = opts.fileFetched;
+    if (!fetched) {
+      updateUploadProgress(2, 'Google Sheets verisi indiriliyor...');
+      fetched = await fetchSheetWorkbookSheet(url);
+    }
     const sheet = fetched.sheet;
     const sourceKind = fetched.source;
-    try { localStorage.setItem(SHEET_URL_KEY, url); } catch (e) {}
+    if (!opts.fileFetched) { try { localStorage.setItem(SHEET_URL_KEY, url); } catch (e) {} }
     if (!sheet || !sheet['!ref']) throw new Error('Tabloda okunabilir veri bulunamadı.');
 
     const range = XLSX.utils.decode_range(sheet['!ref']);
@@ -746,6 +801,24 @@ async function syncFromSheet(opts) {
   } finally {
     syncing = false;
     if (btn) btn.disabled = false;
+  }
+}
+
+// Acil yedek: yerel .xlsx / .csv dosyasından aynı içe aktarma akışı
+async function syncFromFile(file) {
+  if (!file) return;
+  try {
+    updateUploadProgress(2, 'Dosya okunuyor...');
+    await new Promise(r => setTimeout(r, 0));
+    let wb;
+    if (/\.csv$/i.test(file.name)) wb = XLSX.read(await file.text(), { type: 'string', raw: true, dense: true });
+    else wb = XLSX.read(await file.arrayBuffer(), { type: 'array', dense: true });
+    const name = wb.SheetNames.find(n => sheetHasHeaders(wb.Sheets[n]));
+    if (!name) throw new Error('Beklenen başlıkları içeren sayfa bulunamadı.');
+    await syncFromSheet({ refreshUI: true, fileFetched: { sheet: wb.Sheets[name], source: /\.csv$/i.test(file.name) ? 'csv' : 'xlsx' } });
+  } catch (err) {
+    updateUploadProgress(0, 'Dosya okunamadı.');
+    msg('uploadMsg', 'Dosya okuma hatası: ' + (err && err.message ? err.message : err), 'err');
   }
 }
 
@@ -2026,8 +2099,236 @@ function showDashboardPage(){
   const _cb=document.getElementById('consumptionPageBtn');_cb.classList.remove('hidden');_cb.textContent='🌾 GÜBRETAŞ Tüketim Analizi';_cb.onclick=showConsumptionPage;
   renderDashboard();
 }
+
+/* ===== ANLIK SATIŞLAR (TAKVİM) ===== */
+const LIVE_FILTER_IDS=['fBolge','fUrunGrubu','fUrun','fUrunAdi','fIl','fYonetici','fTKK','fCari','fDagitimKanali','fKooperatif'];
+const LIVE_HIDE_IDS=['fYil','fAy'];
+const LIVE_MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+const LIVE_DOW=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
+const LIVE_DAYNAMES=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
+const LIVE_DIMS=[['Ürün Adı','Ürün Adı'],['Ürün','Ürün Grubu'],['Ürün Grubu','Alt Grup'],['Cari Hesap Adı','Cari Hesap'],['İl','İl'],['Bölge','Bölge'],['Yönetici','Yönetici'],['TKK Bölge','TKK Bölge'],['Dağıtım Kanalı','Dağıtım Kanalı'],['KOOPERATİF ADI','Kooperatif']];
+let liveYear=null, liveMonth=null, liveSelDay=null, liveDim='Ürün Adı', liveDayRows={}, liveMonthRows=[];
+const _liveDateCache=new WeakMap();
+const liveEsc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const livePad=n=>String(n).padStart(2,'0');
+const liveFmt=v=>Number(v||0).toLocaleString('tr-TR',{maximumFractionDigits:Math.abs(Number(v||0))<100?1:0});
+function liveIso(y,m,d){
+  if(!(y>=1900&&y<=2100&&m>=1&&m<=12&&d>=1&&d<=31)) return null;
+  const t=new Date(Date.UTC(y,m-1,d)); if(t.getUTCMonth()!==m-1) return null;
+  return y+'-'+livePad(m)+'-'+livePad(d);
+}
+function liveSerialIso(n){ const t=new Date(Date.UTC(1899,11,30)+Math.floor(n)*86400000); return liveIso(t.getUTCFullYear(),t.getUTCMonth()+1,t.getUTCDate()); }
+/* Satış Tarihi -> 'YYYY-AA-GG'. GG.AA.YYYY metni, Excel seri numarası, Date ve YYYY-AA-GG desteklenir. */
+function parseSaleDate(r){
+  if(_liveDateCache.has(r)) return _liveDateCache.get(r);
+  let v;
+  for(const k of ['Satış Tarihi','SATIŞ TARİHİ','Satış tarihi','Satis Tarihi','SATIS TARIHI']){ if(r[k]!==undefined&&r[k]!==null&&r[k]!==''){ v=r[k]; break; } }
+  let iso=null;
+  if(v instanceof Date){ if(!isNaN(v)) iso=liveIso(v.getFullYear(),v.getMonth()+1,v.getDate()); }
+  else if(typeof v==='number'){ if(v>20000&&v<80000) iso=liveSerialIso(v); }
+  else if(v!==undefined){
+    const s=String(v).trim(); let m;
+    if(/^\d{5}(\.\d+)?$/.test(s)) iso=liveSerialIso(parseFloat(s));
+    else if((m=s.match(/^(\d{1,2})([.\/-])(\d{1,2})\2(\d{2,4})/))){
+      let d=+m[1], mo=+m[3], y=+m[4]; if(y<100) y+=2000;
+      if(m[2]==='/'&&mo>12&&d<=12){ const t=d; d=mo; mo=t; } // AA/GG/YYYY gelirse düzelt
+      iso=liveIso(y,mo,d);
+    } else if((m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) iso=liveIso(+m[1],+m[2],+m[3]);
+  }
+  _liveDateCache.set(r,iso); return iso;
+}
+function liveRegionRows(){ return currentRegion?data.filter(r=>String(r['Bölge']??'').trim()===String(currentRegion).trim()):data; }
+function liveFiltered(){ const m=buildRowMatcher(LIVE_FILTER_IDS); return data.filter(r=>m(r)); }
+function liveLatestYM(){
+  let max=''; for(const r of liveRegionRows()){ const d=parseSaleDate(r); if(d&&d>max) max=d; }
+  return max?[+max.slice(0,4),+max.slice(5,7)]:null;
+}
+function setLiveFilterMode(on){
+  LIVE_HIDE_IDS.forEach(id=>{ const g=document.getElementById(id)?.closest('.filter-group'); if(g) g.classList.toggle('cal-hide',!!on); });
+}
+function liveFillSelects(years){
+  const ys=document.getElementById('liveYear'), ms=document.getElementById('liveMonth');
+  if(!years.includes(liveYear)) years=[...years,liveYear].sort();
+  ys.innerHTML=years.map(y=>`<option value="${y}">${y}</option>`).join('');
+  ms.innerHTML=LIVE_MONTHS.map((n,i)=>`<option value="${i+1}">${n}</option>`).join('');
+  ys.value=String(liveYear); ms.value=String(liveMonth);
+}
+function liveShiftMonth(d){
+  if(liveYear===null){ renderLiveSalesPage(); return; }
+  let m=liveMonth+d, y=liveYear; if(m<1){m=12;y--;} if(m>12){m=1;y++;}
+  liveYear=y; liveMonth=m; liveSelDay=null; renderLiveSalesPage();
+}
+function liveMonthChanged(){
+  liveYear=parseInt(document.getElementById('liveYear').value,10);
+  liveMonth=parseInt(document.getElementById('liveMonth').value,10);
+  liveSelDay=null; renderLiveSalesPage();
+}
+function liveGoLatest(){ const l=liveLatestYM(); if(l){ liveYear=l[0]; liveMonth=l[1]; liveSelDay=null; } renderLiveSalesPage(); }
+function liveSelectDay(iso){
+  liveSelDay=(liveSelDay===iso)?null:iso; renderLiveSalesPage();
+  if(liveSelDay) document.getElementById('liveDayDetail').scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function liveSetDim(v){ liveDim=v; renderLiveDayDetail(); }
+
+function renderLiveSalesPage(){
+  const info=document.getElementById('liveFilterInfo'), grid=document.getElementById('liveKpiGrid');
+  const cal=document.getElementById('liveCalendar'), det=document.getElementById('liveDayDetail');
+  if(!data.length){ info.textContent='Veri yüklenmemiş.'; grid.innerHTML=''; cal.innerHTML=''; det.innerHTML=''; return; }
+  const regionRows=liveRegionRows();
+  const years=[...new Set(regionRows.map(parseSaleDate).filter(Boolean).map(d=>+d.slice(0,4)))].sort();
+  if(!years.length){
+    info.textContent='';
+    grid.innerHTML='<div style="grid-column:1/-1;background:#fff7e6;border:1px solid #ffd591;border-radius:12px;padding:16px 18px;color:#7a4a00"><strong>Bu veride "Satış Tarihi" sütunu yok ya da tarihler okunamadı.</strong><br>Google Sheets tablosunda "Satış Tarihi" başlığı ve GG.AA.YYYY biçiminde (örn. 13.11.2026) tarihler bulunmalı; Admin ekranından veriyi yeniden çekin.</div>';
+    cal.innerHTML=''; det.innerHTML=''; return;
+  }
+  if(liveYear===null){ const l=liveLatestYM(); liveYear=l[0]; liveMonth=l[1]; }
+  liveFillSelects(years);
+  const prefix=liveYear+'-'+livePad(liveMonth)+'-';
+  const rows=liveFiltered().filter(r=>{ const d=parseSaleDate(r); return d&&d.startsWith(prefix)&&(Number(r['Satış'])||0)!==0; });
+  liveMonthRows=rows; liveDayRows={};
+  const byDay={};
+  rows.forEach(r=>{
+    const d=parseSaleDate(r), s=Number(r['Satış'])||0;
+    const b=byDay[d]||(byDay[d]={sales:0,count:0,items:{}});
+    b.sales+=s; b.count++;
+    const n=String(r['Ürün Adı']??'').trim()||'(Boş)'; b.items[n]=(b.items[n]||0)+s;
+    (liveDayRows[d]||(liveDayRows[d]=[])).push(r);
+  });
+  if(liveSelDay&&!liveDayRows[liveSelDay]) liveSelDay=null;
+  const dim=new Date(liveYear,liveMonth,0).getDate();
+  const total=rows.reduce((a,r)=>a+(Number(r['Satış'])||0),0);
+  const dayKeys=Object.keys(byDay);
+  const best=dayKeys.sort((a,b)=>Math.abs(byDay[b].sales)-Math.abs(byDay[a].sales))[0];
+  const prodMap={}; rows.forEach(r=>{ const n=String(r['Ürün Adı']??'').trim()||'(Boş)'; prodMap[n]=(prodMap[n]||0)+(Number(r['Satış'])||0); });
+  const topProd=Object.entries(prodMap).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]))[0];
+  info.textContent=`${LIVE_MONTHS[liveMonth-1]} ${liveYear} | Satış kaydı: ${fmt(rows.length)} | Satış yapılan gün: ${dayKeys.length}`;
+  grid.innerHTML=
+    `<div class="kpi"><div class="kpi-label">AYLIK TOPLAM SATIŞ</div><div class="kpi-value">${liveFmt(total)}</div><div class="kpi-sub">${fmt(rows.length)} satış kaydı</div></div>`+
+    `<div class="kpi"><div class="kpi-label">SATIŞ YAPILAN GÜN</div><div class="kpi-value">${dayKeys.length} / ${dim}</div><div class="kpi-sub">${dayKeys.length?'Günlük ortalama: '+liveFmt(total/dayKeys.length):'-'}</div></div>`+
+    `<div class="kpi"><div class="kpi-label">EN YÜKSEK SATIŞ GÜNÜ</div><div class="kpi-value">${best?liveFmt(byDay[best].sales):'-'}</div><div class="kpi-sub">${best?best.slice(8)+'.'+best.slice(5,7)+'.'+best.slice(0,4):'-'}</div></div>`+
+    `<div class="kpi"><div class="kpi-label">EN ÇOK SATAN ÜRÜN</div><div class="kpi-value" style="font-size:16px">${topProd?liveEsc(topProd[0]):'-'}</div><div class="kpi-sub">${topProd?liveFmt(topProd[1])+(total?' • Pay: %'+Math.round(topProd[1]/total*100):''):'-'}</div></div>`;
+
+  const off=(new Date(liveYear,liveMonth-1,1).getDay()+6)%7;
+  const cells=[]; for(let i=0;i<off;i++) cells.push(null); for(let d=1;d<=dim;d++) cells.push(d); while(cells.length%7) cells.push(null);
+  const maxAbs=Math.max(1,...Object.values(byDay).map(b=>Math.abs(b.sales)));
+  const now=new Date(), todayIso=now.getFullYear()+'-'+livePad(now.getMonth()+1)+'-'+livePad(now.getDate());
+  let html=`<div class="lc-title">${LIVE_MONTHS[liveMonth-1]} ${liveYear} Satış Takvimi</div><div class="lc-sub">Gün hücresine tıklayarak o günün satış detayını görebilirsiniz. Renk koyuluğu günlük satış tutarını gösterir.</div><div class="lc-grid">`;
+  html+=LIVE_DOW.map(n=>`<div class="lc-h">${n}</div>`).join('')+'<div class="lc-h">Hafta Toplamı</div>';
+  for(let w=0;w<cells.length/7;w++){
+    let wk=0, wkCount=0;
+    for(let c=0;c<7;c++){
+      const d=cells[w*7+c];
+      if(d===null){ html+='<div class="lc-cell lc-empty"></div>'; continue; }
+      const iso=prefix+livePad(d), b=byDay[iso], isToday=iso===todayIso?' lc-today':'';
+      if(!b){ html+=`<div class="lc-cell${isToday}"><div class="lc-top"><span class="lc-d">${d}</span></div></div>`; continue; }
+      wk+=b.sales; wkCount++;
+      const top=Object.entries(b.items).sort((x,y)=>Math.abs(y[1])-Math.abs(x[1]));
+      const lines=top.slice(0,2).map(([n,v])=>`<div class="lc-g" title="${liveEsc(n)}"><span>${liveEsc(n)}</span><b>${liveFmt(v)}</b></div>`).join('');
+      const more=top.length>2?`<div class="lc-more">+${top.length-2} ürün daha</div>`:'';
+      html+=`<div class="lc-cell lc-has${iso===liveSelDay?' lc-sel':''}${isToday}" style="background:rgba(22,179,100,${(0.07+0.35*Math.abs(b.sales)/maxAbs).toFixed(3)})" onclick="liveSelectDay('${iso}')"><div class="lc-top"><span class="lc-d">${d}</span><span class="lc-n">${b.count} kayıt</span></div><div class="lc-v">${liveFmt(b.sales)}</div>${lines}${more}</div>`;
+    }
+    html+=`<div class="lc-cell lc-week"><div class="lc-n">${wkCount} gün</div><div class="lc-v">${wkCount?liveFmt(wk):'-'}</div></div>`;
+  }
+  html+='</div>';
+  cal.innerHTML=html;
+  renderLiveDayDetail();
+}
+
+function renderLiveDayDetail(){
+  const el=document.getElementById('liveDayDetail'); if(!el) return;
+  const sel=liveSelDay&&liveDayRows[liveSelDay]?liveSelDay:null;
+  const list=sel?liveDayRows[sel]:liveMonthRows;
+  if(!list.length){ el.innerHTML='<div class="lc-title">Detay</div><div class="lc-sub">Seçili dönem ve filtreler için satış kaydı bulunamadı.</div>'; return; }
+  const total=list.reduce((a,r)=>a+(Number(r['Satış'])||0),0);
+  let title;
+  if(sel){ const dt=new Date(+sel.slice(0,4),+sel.slice(5,7)-1,+sel.slice(8)); title=`${+sel.slice(8)} ${LIVE_MONTHS[dt.getMonth()]} ${dt.getFullYear()} ${LIVE_DAYNAMES[dt.getDay()]}`; }
+  else title=`${LIVE_MONTHS[liveMonth-1]} ${liveYear} — Tüm ay`;
+  const map={};
+  list.forEach(r=>{ const n=String(r[liveDim]??'').trim()||'(Boş)'; const m=map[n]||(map[n]={s:0,c:0}); m.s+=Number(r['Satış'])||0; m.c++; });
+  const brk=Object.entries(map).sort((a,b)=>Math.abs(b[1].s)-Math.abs(a[1].s));
+  const dimLabel=(LIVE_DIMS.find(x=>x[0]===liveDim)||[0,liveDim])[1];
+  const brkRows=brk.map(([n,m])=>`<tr><td class="l">${liveEsc(n)}</td><td data-v="${m.s}">${liveFmt(m.s)}</td><td data-v="${total?m.s/total*100:0}">${total?'%'+(m.s/total*100).toFixed(1).replace('.',','):'-'}</td><td data-v="${m.c}">${fmt(m.c)}</td></tr>`).join('');
+  const sorted=[...list].sort((a,b)=>(Number(b['Satış'])||0)-(Number(a['Satış'])||0));
+  const LIMIT=200;
+  const detRows=sorted.slice(0,LIMIT).map(r=>{ const d=parseSaleDate(r); return `<tr><td class="l">${d?d.slice(8)+'.'+d.slice(5,7)+'.'+d.slice(0,4):''}</td><td class="l">${liveEsc(r['Ürün Adı'])}</td><td class="l">${liveEsc(r['Cari Hesap Adı'])}</td><td class="l">${liveEsc(r['İl'])}</td><td class="l">${liveEsc(r['Bölge'])}</td><td class="l">${liveEsc(r['Yönetici'])}</td><td data-v="${Number(r['Satış'])||0}">${liveFmt(r['Satış'])}</td></tr>`; }).join('');
+  el.innerHTML=
+    `<div class="lc-dayhead"><div><div class="lc-title">${title}</div><div class="lc-sub" style="margin-bottom:0">Toplam satış: <strong>${liveFmt(total)}</strong> • ${fmt(list.length)} kayıt${sel?'':' • Bir güne tıklayarak o günün detayını görün'}</div></div>`+
+    `<div class="lc-ctrl"><label style="font-size:12px;color:#667085">Kırılım</label><select onchange="liveSetDim(this.value)">${LIVE_DIMS.map(([k,l])=>`<option value="${k}"${k===liveDim?' selected':''}>${l}</option>`).join('')}</select>${sel?'<button class="btn btn-sm btn-secondary" onclick="liveSelectDay(\''+sel+'\')">Tüm ayı göster</button>':''}</div></div>`+
+    `<div class="lc-subtitle">${dimLabel} bazında satış</div><div style="overflow:auto"><table class="live-table" id="liveBrkTable"><thead><tr><th>${dimLabel}</th><th>Satış</th><th>Pay</th><th>Kayıt</th></tr></thead><tbody>${brkRows}</tbody></table></div>`+
+    `<div class="lc-subtitle">Satış kayıtları${sorted.length>LIMIT?` (en yüksek ${LIMIT} kayıt gösteriliyor)`:''}</div><div style="overflow:auto;max-height:420px"><table class="live-table" id="liveRowsTable"><thead><tr><th>Satış Tarihi</th><th>Ürün Adı</th><th>Cari Hesap</th><th>İl</th><th>Bölge</th><th>Yönetici</th><th>Satış</th></tr></thead><tbody>${detRows}</tbody></table></div>`;
+  if(typeof makeSortableTable==='function'){ ['liveBrkTable','liveRowsTable'].forEach(id=>{ const t=document.getElementById(id); if(t) try{ makeSortableTable(t); }catch(e){} }); }
+}
+
+function showLiveSalesPage(){
+  setLiveFilterMode(true);
+  document.getElementById('dashboardContent').classList.remove('hidden');
+  document.querySelector('#dashboardContent > #kpiArea').classList.add('hidden');
+  document.querySelector('#dashboardContent > .chart-grid').classList.add('hidden');
+  document.querySelector('#dashboardContent > .chart-card').classList.add('hidden');
+  ['budgetPageContent','balancePageContent','consumptionPageContent'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+  document.getElementById('livePageContent').classList.remove('hidden');
+  document.getElementById('salesTopTitle').textContent='📅 Anlık Satışlar';
+  ['budgetPageBtn','balancePageBtn','consumptionPageBtn'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+  const lb=document.getElementById('livePageBtn'); lb.textContent='📊 Dashboard'; lb.onclick=showDashboardPage;
+  renderLiveSalesPage();
+}
+function hideLivePage(){
+  setLiveFilterMode(false);
+  const lp=document.getElementById('livePageContent'); if(lp) lp.classList.add('hidden');
+  const lb=document.getElementById('livePageBtn'); if(lb){ lb.classList.remove('hidden'); lb.textContent='📅 Anlık Satışlar'; lb.onclick=showLiveSalesPage; }
+}
+['showBudgetRealizationPage','showSalesBalancePage','showConsumptionPage','showDashboardPage'].forEach(n=>{
+  const orig=window[n]; if(typeof orig!=='function') return;
+  window[n]=function(){ hideLivePage(); return orig.apply(this,arguments); };
+});
+(function(){
+  const rd=window.renderDashboard;
+  window.renderDashboard=function(){
+    const r=rd.apply(this,arguments);
+    setTimeout(()=>{ const lp=document.getElementById('livePageContent'); if(lp&&!lp.classList.contains('hidden')) renderLiveSalesPage(); },0);
+    return r;
+  };
+  const lo=window.logout;
+  window.logout=function(){
+    const lp=document.getElementById('livePageContent');
+    if(lp&&!lp.classList.contains('hidden')) showDashboardPage();
+    liveYear=null; liveMonth=null; liveSelDay=null;
+    return lo.apply(this,arguments);
+  };
+})();
 </script>
 
+<style id="live-sales-styles">
+.cal-hide{display:none!important}
+.live-nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+.live-nav select{padding:8px 10px;border:1px solid #d0d5dd;border-radius:8px;font-size:13px;background:#fff}
+.live-card{background:#fff;border:1px solid #eef1f4;border-radius:12px;padding:16px 18px;margin-bottom:12px;box-shadow:var(--shadow);overflow:auto}
+.lc-title{font-size:15px;font-weight:700;margin-bottom:4px}.lc-sub{font-size:12px;color:var(--muted);margin-bottom:12px}
+.lc-grid{display:grid;grid-template-columns:repeat(7,minmax(112px,1fr)) minmax(100px,.8fr);gap:6px;min-width:960px}
+.lc-h{font-size:11px;font-weight:700;color:#667085;text-align:center;padding:6px 0;text-transform:uppercase}
+.lc-cell{min-height:104px;border:1px solid #eef1f4;border-radius:10px;padding:7px 8px;background:#fafbfc;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.lc-empty{background:transparent;border-color:transparent}
+.lc-has{cursor:pointer;border-color:#cfe8da;transition:transform .12s ease,box-shadow .12s ease}
+.lc-has:hover{transform:translateY(-1px);box-shadow:0 6px 16px rgba(15,23,42,.12)}
+.lc-sel{outline:2px solid var(--blue);outline-offset:-1px}
+.lc-today .lc-d{background:#17212d;color:#fff;border-radius:6px;padding:0 6px}
+.lc-top{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.lc-d{font-size:12px;font-weight:700;color:#344054}.lc-n{font-size:10px;color:#667085}
+.lc-v{font-size:16px;font-weight:800;color:#0b6b3a;line-height:1.2}
+.lc-g{display:flex;justify-content:space-between;gap:6px;font-size:11px;color:#475467}
+.lc-g span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.lc-g b{font-weight:600;color:#344054}
+.lc-more{font-size:10px;color:#98a2b3}
+.lc-week{background:#f1f5f9;justify-content:center;align-items:center;text-align:center}
+.lc-week .lc-v{color:#17212d;font-size:15px}
+.lc-dayhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.lc-ctrl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.lc-ctrl select{padding:8px 10px;border:1px solid #d0d5dd;border-radius:8px;font-size:13px;background:#fff}
+.live-table{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:16px}
+.live-table th{background:#f7f8fa;color:#667085;font-size:11px;font-weight:700;text-align:right;padding:9px 12px;border-bottom:1px solid #e7e9ee;white-space:nowrap}
+.live-table th:first-child,.live-table td:first-child{text-align:left}
+.live-table td{padding:8px 12px;border-bottom:1px solid #f0f2f5;text-align:right}
+.live-table td.l{text-align:left}
+.lc-subtitle{font-size:13px;font-weight:700;margin:6px 0 8px}
+</style>
 <style id="ai-assistant-styles">
 #aiAssistantLauncher{position:fixed;right:24px;bottom:24px;z-index:99990;border:0;border-radius:999px;padding:15px 20px;background:#17212d;color:#fff;box-shadow:0 10px 32px rgba(15,23,42,.25);font-weight:700;cursor:pointer;font:600 14px system-ui,sans-serif}
 #aiAssistantPanel{position:fixed;right:24px;bottom:88px;width:min(460px,calc(100vw - 24px));height:min(700px,calc(100vh - 120px));z-index:99991;background:#fff;border:1px solid #e5e7eb;border-radius:18px;box-shadow:0 18px 60px rgba(15,23,42,.25);display:none;flex-direction:column;overflow:hidden;font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;color:#172033}
