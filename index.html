@@ -621,6 +621,22 @@ function sheetHasHeaders(sheet) {
 }
 
 // Önce xlsx (ham sayısal değerler, Excel yüklemesiyle birebir aynı); olmazsa CSV (biçimlendirilmiş metin).
+const sheetCspViolations = [];
+document.addEventListener('securitypolicyviolation', e => { sheetCspViolations.push((e.violatedDirective || '') + ' → ' + (e.blockedURI || '')); });
+
+async function sheetDiagnostics() {
+  const parts = [];
+  parts.push('Sayfa: ' + location.protocol + '//' + (location.host || '(yerel dosya)') + (window.top !== window ? ' [iframe/önizleme içinde]' : ''));
+  try {
+    await fetch('https://docs.google.com/robots.txt', { mode: 'no-cors', cache: 'no-store' });
+    parts.push('docs.google.com\'a ağ erişimi VAR, ancak Google yanıtı bu sayfaya vermiyor (CORS / hata yanıtı: tablo çok büyük ya da dışa aktarma Google\'da hata veriyor)');
+  } catch (e) {
+    parts.push('docs.google.com\'a ağ erişimi YOK (ağ, güvenlik duvarı/VPN, eklenti ya da sayfanın güvenlik politikası engelliyor)');
+  }
+  if (sheetCspViolations.length) parts.push('Güvenlik politikası (CSP) engeli: ' + [...new Set(sheetCspViolations)].slice(0, 3).join('; '));
+  return parts.join(' • ');
+}
+
 async function fetchWithTimeout(u, ms) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), ms);
@@ -671,8 +687,9 @@ async function fetchSheetWorkbookSheet(url) {
       return { sheet: sh, source: 'csv' };
     } catch (e) { note(csvNames[i] || 'CSV', e); }
   }
-  throw new Error('Google Sheets verisi alınamadı. Denemeler → ' + attempts.join(' | ') +
-    '. "Failed to fetch" genellikle şunlardan biridir: (1) Google\'ın indirme limiti veya büyük dosyada zaman aşımı (birkaç dakika sonra tekrar deneyin), (2) VPN / güvenlik duvarı / tarayıcı eklentisinin docs.google.com\'u engellemesi, (3) sayfanın kısıtlı bir önizleme (iframe) içinde açılması.');
+  const diag = await sheetDiagnostics();
+  throw new Error('Google Sheets verisi alınamadı. Denemeler → ' + attempts.join(' | ') + '\n\nTeşhis → ' + diag +
+    '\n\nÇözüm: Google Sheets\'te Dosya → Paylaş → Web\'de yayınla ile sayfayı CSV olarak yayınlayıp bağlantıyı kutuya yapıştırın; ya da geçici olarak "dosyadan yükle" kullanın.');
 }
 
 function updateSyncInfo() {
@@ -2236,6 +2253,7 @@ function renderLiveSalesPage(){
 
 function renderLiveDayDetail(){
   const el=document.getElementById('liveDayDetail'); if(!el) return;
+  try{ const oc=document.getElementById('liveDayChart'); const oi=oc&&typeof echarts!=='undefined'?echarts.getInstanceByDom(oc):null; if(oi) oi.dispose(); }catch(e){}
   const sel=liveSelDay&&liveDayRows[liveSelDay]?liveSelDay:null;
   const list=sel?liveDayRows[sel]:liveMonthRows;
   if(!list.length){ el.innerHTML='<div class="lc-title">Detay</div><div class="lc-sub">Seçili dönem ve filtreler için satış kaydı bulunamadı.</div>'; return; }
@@ -2254,10 +2272,32 @@ function renderLiveDayDetail(){
   el.innerHTML=
     `<div class="lc-dayhead"><div><div class="lc-title">${title}</div><div class="lc-sub" style="margin-bottom:0">Toplam satış: <strong>${liveFmt(total)}</strong> • ${fmt(list.length)} kayıt${sel?'':' • Bir güne tıklayarak o günün detayını görün'}</div></div>`+
     `<div class="lc-ctrl"><label style="font-size:12px;color:#667085">Kırılım</label><select onchange="liveSetDim(this.value)">${LIVE_DIMS.map(([k,l])=>`<option value="${k}"${k===liveDim?' selected':''}>${l}</option>`).join('')}</select>${sel?'<button class="btn btn-sm btn-secondary" onclick="liveSelectDay(\''+sel+'\')">Tüm ayı göster</button>':''}</div></div>`+
+    `<div class="lc-subtitle">${LIVE_MONTHS[liveMonth-1]} ${liveYear} — günlük toplam satış</div><div id="liveDayChart" style="height:270px;margin-bottom:14px"></div>`+
     `<div class="lc-subtitle">${dimLabel} bazında satış</div><div style="overflow:auto"><table class="live-table" id="liveBrkTable"><thead><tr><th>${dimLabel}</th><th>Satış</th><th>Pay</th><th>Kayıt</th></tr></thead><tbody>${brkRows}</tbody></table></div>`+
     `<div class="lc-subtitle">Satış kayıtları${sorted.length>LIMIT?` (en yüksek ${LIMIT} kayıt gösteriliyor)`:''}</div><div style="overflow:auto;max-height:420px"><table class="live-table" id="liveRowsTable"><thead><tr><th>Satış Tarihi</th><th>Ürün Adı</th><th>Cari Hesap</th><th>İl</th><th>Bölge</th><th>Yönetici</th><th>Satış</th></tr></thead><tbody>${detRows}</tbody></table></div>`;
+  drawLiveDayChart();
   if(typeof makeSortableTable==='function'){ ['liveBrkTable','liveRowsTable'].forEach(id=>{ const t=document.getElementById(id); if(t) try{ makeSortableTable(t); }catch(e){} }); }
 }
+
+function drawLiveDayChart(){
+  const el=document.getElementById('liveDayChart'); if(!el||typeof echarts==='undefined') return;
+  const dim=new Date(liveYear,liveMonth,0).getDate(), prefix=liveYear+'-'+livePad(liveMonth)+'-';
+  const tot=new Array(dim).fill(0);
+  liveMonthRows.forEach(r=>{ const d=parseSaleDate(r); if(d) tot[+d.slice(8)-1]+=Number(r['Satış'])||0; });
+  const c=chartInit('liveDayChart');
+  c.setOption({
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:ps=>{ const q=ps[0]; return q.name+' '+LIVE_MONTHS[liveMonth-1]+' '+liveYear+'<br/>Satış: <b>'+liveFmt(q.value)+'</b>'; }},
+    grid:{left:62,right:15,top:28,bottom:30},
+    xAxis:{type:'category',data:tot.map((_,i)=>String(i+1)),axisLabel:{fontSize:11}},
+    yAxis:{type:'value',axisLabel:{fontSize:11,formatter:v=>compact(v)}},
+    series:[{type:'bar',barMaxWidth:28,
+      data:tot.map((v,i)=>({value:v,itemStyle:{color:(prefix+livePad(i+1))===liveSelDay?'#3b82f6':'#16b364'}})),
+      label:{show:true,position:'top',fontSize:10,formatter:q=>q.value?liveFmt(q.value):''}}]
+  });
+  c.off('click');
+  c.on('click',q=>{ if(tot[q.dataIndex]!==0) liveSelectDay(prefix+livePad(q.dataIndex+1)); });
+}
+window.addEventListener('resize',()=>{ try{ const e=document.getElementById('liveDayChart'); const c=e&&typeof echarts!=='undefined'?echarts.getInstanceByDom(e):null; if(c) c.resize(); }catch(x){} });
 
 function showLiveSalesPage(){
   setLiveFilterMode(true);
