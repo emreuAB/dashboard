@@ -241,6 +241,15 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
       </div>
       <div id="uploadProgressText" style="font-size:12px;color:#667085;margin-bottom:14px;"></div>
       <button class="btn btn-sm btn-danger" onclick="clearData()">Tüm Verileri Sil</button>
+      <div class="upload-area" id="aiSettingsPanel" style="text-align:left;padding:22px 32px;margin-top:22px;">
+        <p style="font-size:16px;margin-bottom:6px;font-weight:600;">🤖 Yapay zekâ asistanı (Claude) bağlantısı</p>
+        <p style="font-size:12px;color:#667085;margin-bottom:12px;line-height:1.6;">Boş bırakılırsa asistan yerel (kural tabanlı) modda çalışır. Adres girilirse karmaşık sorular Claude tarafından anlaşılır; <strong>rakamlar yine dashboard tarafından veriden hesaplanır</strong>. Yalnızca soru ve gruplanmış özet sonuçlar proxy üzerinden Anthropic API'sine gönderilir; ham satırların tamamı gönderilmez. Bu ayar yalnızca bu tarayıcıda saklanır; tüm kullanıcılar için kalıcı yapmak üzere dosyadaki <code>AI_PROXY_DEFAULT</code> değerine adresi yazın.</p>
+        <input type="url" id="aiProxyUrl" placeholder="https://claude-proxy.hesabiniz.workers.dev" style="width:100%;padding:10px 12px;border:1px solid #d0d5dd;border-radius:8px;font-size:13px;margin-bottom:10px;box-sizing:border-box;">
+        <input type="text" id="aiProxyToken" placeholder="Erişim anahtarı (APP_TOKEN — opsiyonel)" style="width:100%;padding:10px 12px;border:1px solid #d0d5dd;border-radius:8px;font-size:13px;margin-bottom:12px;box-sizing:border-box;">
+        <button class="btn btn-secondary" onclick="saveAiSettings()">Kaydet</button>
+        <button class="btn btn-secondary" onclick="testAiConnection()">Bağlantıyı test et</button>
+        <div id="aiTestMsg" style="font-size:12px;margin-top:10px;line-height:1.5;"></div>
+      </div>
     </div>
     <div id="adminPreview" class="hidden">
       <p>Toplam kayıt: <strong id="recordCount">0</strong></p>
@@ -303,6 +312,24 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
           <button class="btn btn-sm btn-secondary" onclick="renderConsumptionPage()">↻ Yenile</button>
         </div>
         <div class="budget-kpi-grid" id="consumptionKpiGrid"></div>
+        <div class="budget-list-card" style="margin-bottom:12px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+    <div>
+      <div class="budget-list-title">🇹🇷 Türkiye Tüketim Haritası</div>
+      <div class="budget-list-subtitle">
+        Renkler GÜBRETAŞ bölgelerini gösterir. Bir ile tıklayarak tüm tüketim analizini filtreleyebilirsiniz.
+      </div>
+    </div>
+    <button class="btn btn-sm btn-secondary"
+            onclick="clearConsumptionProvince()">
+      Tüm Türkiye
+    </button>
+  </div>
+  <div id="consumptionTurkeyMap" style="width:100%;height:540px;"></div>
+  <div id="consumptionTurkeyLegend"
+       style="display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;">
+  </div>
+</div>
         <div class="budget-list-card"><div id="consumptionRegionPage"></div></div>
         <div class="budget-list-card"><div id="consumptionTkkPage"></div></div>
         <div class="budget-list-card"><div id="consumptionIlPage"></div></div>
@@ -583,6 +610,43 @@ function normalizeUploadRow(r) {
   return r;
 }
 
+const AI_PROXY_DEFAULT = '';   // ← Cloudflare Worker adresinizi buraya yazın (tüm kullanıcılar için kalıcı)
+const AI_TOKEN_DEFAULT = '';   // ← (opsiyonel) Worker'daki APP_TOKEN ile aynı değer
+function aiConfig() {
+  let u = '', t = '';
+  try { u = localStorage.getItem('gubretas_ai_proxy') || ''; t = localStorage.getItem('gubretas_ai_token') || ''; } catch (e) {}
+  return { url: (u || AI_PROXY_DEFAULT).trim(), token: (t || AI_TOKEN_DEFAULT).trim() };
+}
+function aiHeaders(cfg) {
+  const h = { 'Content-Type': 'application/json' };
+  if (cfg && cfg.token) h['x-app-token'] = cfg.token;
+  return h;
+}
+function loadAiSettingsUI() {
+  const c = aiConfig(), u = document.getElementById('aiProxyUrl'), t = document.getElementById('aiProxyToken');
+  if (u) u.value = c.url; if (t) t.value = c.token;
+}
+function saveAiSettings(silent) {
+  const u = (document.getElementById('aiProxyUrl').value || '').trim(), t = (document.getElementById('aiProxyToken').value || '').trim();
+  try { localStorage.setItem('gubretas_ai_proxy', u); localStorage.setItem('gubretas_ai_token', t); } catch (e) {}
+  if (typeof window.refreshAiStatus === 'function') window.refreshAiStatus();
+  if (!silent) { const m = document.getElementById('aiTestMsg'); m.style.color = '#16834a'; m.textContent = u ? 'Kaydedildi. Asistan artık Claude ile çalışacak.' : 'Kaydedildi. Adres boş: asistan yerel modda çalışacak.'; }
+}
+async function testAiConnection() {
+  const m = document.getElementById('aiTestMsg'); saveAiSettings(true);
+  const c = aiConfig();
+  if (!c.url) { m.style.color = '#b42318'; m.textContent = 'Önce proxy adresini girin.'; return; }
+  m.style.color = '#667085'; m.textContent = 'Test ediliyor...';
+  try {
+    const res = await fetch(c.url, { method: 'POST', headers: aiHeaders(c), body: JSON.stringify({ messages: [{ role: 'user', content: 'Yalnızca "bağlantı tamam" yaz.' }] }) });
+    const out = await res.json();
+    if (!res.ok || out.error) throw new Error((out.error && (out.error.message || out.error)) || ('HTTP ' + res.status));
+    const txt = (out.content || []).filter(b => b.type === 'text').map(b => b.text).join(' ').trim();
+    m.style.color = '#16834a'; m.textContent = '✅ Bağlantı başarılı. Claude yanıtı: ' + txt;
+  } catch (e) { m.style.color = '#b42318'; m.textContent = '❌ Bağlantı kurulamadı: ' + (e && e.message ? e.message : e); }
+}
+setTimeout(loadAiSettingsUI, 0);
+
 const SHEET_URL_DEFAULT = 'https://docs.google.com/spreadsheets/d/1t_SQXnZzJknCXTkuYF4mqCd_WNDzJfi3mlTHQsiM_W0/edit?gid=688838427#gid=688838427';
 const SHEET_URL_KEY = 'gubretas_sheet_url';
 const SHEET_REFRESH_MINUTES = 60; // Veri bu süreden eskiyse girişte otomatik yenilenir
@@ -848,7 +912,7 @@ async function autoSyncIfNeeded() {
   const content = document.getElementById('dashboardContent');
   const showLoading = !data.length && currentUser !== 'admin';
   if (showLoading) {
-    banner.innerHTML = '<strong>⏳ Veriler Gübretaş Genel Müdürlükten çekliyor…</strong><br>Lütfen bekleyin.';
+    banner.innerHTML = '<strong>⏳ Veriler Google Sheets\'ten yükleniyor…</strong><br>Lütfen bekleyin.';
     banner.classList.remove('hidden'); content.classList.add('hidden');
   }
   await syncFromSheet({ refreshUI: false });
@@ -2057,6 +2121,253 @@ function consumptionTable(targetId,title,key,rows,years){
   el.innerHTML=`<div class="budget-list-title">${title}</div><div class="budget-list-subtitle">Seçilen tüm yıllar gösterilir; % = Satış ÷ Tüketim Miktarı (son iki yıl)</div><table class="budget-table"><thead><tr><th>${title}</th>${years.map(y=>`<th>${y} Tüketim Miktarı</th><th>${y} Satış</th>`).join('')}${pctYears.map(y=>`<th>% Fark ${y} (Satış/Tüketim)</th>`).join('')}</tr></thead><tbody>${body||`<tr><td colspan="${colCount}" style="text-align:center;color:#98a2b3">Veri bulunamadı.</td></tr>`}${list.length?`<tr class="budget-total"><td>TOPLAM</td>${years.map((y,i)=>`<td>${fmtQ(tq[i])}</td><td>${fmtQ(ts[i])}</td>`).join('')}${totalPct}</tr>`:''}</tbody></table>`;
   if(typeof makeSortableTable==='function') makeSortableTable(el.querySelector('table'));
 }
+/* ===== GÜBRETAŞ TÜKETİM TÜRKİYE HARİTASI ===== */
+
+let consumptionSelectedProvince = '';
+let consumptionTurkeyChart = null;
+let consumptionTurkeyGeoPromise = null;
+
+const CONSUMPTION_MAP_GEO_URL =
+  'https://raw.githubusercontent.com/theaiagent/turkiye_iller_geojson/main/turkiye_iller.geojson';
+
+const CONSUMPTION_REGION_COLORS = {
+  'Marmara': '#2563eb',
+  'Ege': '#16a34a',
+  'Batı Akdeniz': '#0d9488',
+  'Karadeniz': '#0891b2',
+  'İç Anadolu': '#d97706',
+  'GAP': '#9333ea',
+  'Güneydoğu Anadolu': '#dc2626',
+  'Doğu Akdeniz': '#db2777'
+};
+
+function consumptionProvinceKey(value) {
+  return String(value || '')
+    .trim()
+    .toLocaleUpperCase('tr-TR')
+    .replace(/\s+/g, ' ');
+}
+
+function clearConsumptionProvince() {
+  consumptionSelectedProvince = '';
+  renderConsumptionPage();
+}
+
+async function renderConsumptionTurkeyMap(baseRows) {
+  const el = document.getElementById('consumptionTurkeyMap');
+  const legend = document.getElementById('consumptionTurkeyLegend');
+
+  if (!el || typeof echarts === 'undefined') return;
+
+  try {
+    if (!consumptionTurkeyGeoPromise) {
+      consumptionTurkeyGeoPromise = fetch(CONSUMPTION_MAP_GEO_URL)
+        .then(response => {
+          if (!response.ok) throw new Error('Harita verisi alınamadı.');
+          return response.json();
+        });
+    }
+
+    const geo = await consumptionTurkeyGeoPromise;
+
+    geo.features.forEach(feature => {
+      feature.properties.name = feature.properties.il_adi;
+    });
+
+    if (!echarts.getMap('GubretasTurkey')) {
+      echarts.registerMap('GubretasTurkey', geo);
+    }
+
+    const regionOrder = [
+      'Marmara',
+      'Ege',
+      'Batı Akdeniz',
+      'Karadeniz',
+      'İç Anadolu',
+      'GAP',
+      'Güneydoğu Anadolu',
+      'Doğu Akdeniz'
+    ];
+
+    // İl-bölge eşleştirmesi tüm tüketim verisinden oluşturulur.
+    const provinceRegion = {};
+
+    data.forEach(row => {
+      const province = consumptionProvinceKey(row['İl']);
+      const region = String(row['Bölge'] || '').trim();
+
+      if (province && region && !provinceRegion[province]) {
+        provinceRegion[province] = region;
+      }
+    });
+
+    // Haritada gösterilecek tüketim miktarları aktif filtrelere göre hesaplanır.
+    const provinceTotals = {};
+
+    baseRows.forEach(row => {
+      const province = consumptionProvinceKey(row['İl']);
+      if (!province) return;
+
+      provinceTotals[province] =
+        (provinceTotals[province] || 0) +
+        (Number(row['TÜKETİM MİKTARI']) || 0);
+    });
+
+    // Aktif üst filtrelere uyan illeri belirle.
+const visibleProvinces = new Set(
+  baseRows
+    .map(r => consumptionProvinceKey(r['İl']))
+    .filter(Boolean)
+);
+
+// Yalnızca filtreye uyan illeri haritada göster.
+const mapData = geo.features
+  .filter(feature => {
+    const key = consumptionProvinceKey(feature.properties.il_adi);
+    return visibleProvinces.has(key);
+  })
+  .map(feature => {
+    const name = feature.properties.il_adi;
+    const key = consumptionProvinceKey(name);
+    const region = provinceRegion[key] || '';
+
+    const regionColor =
+      CONSUMPTION_REGION_COLORS[region] || '#d1d5db';
+
+    return {
+      name,
+      value: provinceTotals[key] || 0,
+      region,
+      consumption: provinceTotals[key] || 0,
+      itemStyle: {
+        areaColor: regionColor,
+        borderColor: '#ffffff',
+        borderWidth: 1.2
+      }
+    };
+  });
+
+    const pieces = [{
+      value: -1,
+      label: 'Bölge bilgisi yok',
+      color: '#e5e7eb'
+    }];
+
+    regionOrder.forEach((region, index) => {
+      pieces.push({
+        value: index,
+        label: region,
+        color: CONSUMPTION_REGION_COLORS[region]
+      });
+    });
+
+    legend.innerHTML = regionOrder.map(region => `
+      <span style="display:flex;align-items:center;gap:6px;font-size:12px;">
+        <span style="width:12px;height:12px;border-radius:3px;
+          background:${CONSUMPTION_REGION_COLORS[region]};"></span>
+        ${region}
+      </span>
+    `).join('');
+
+    consumptionTurkeyChart =
+      echarts.getInstanceByDom(el) || echarts.init(el);
+
+    consumptionTurkeyChart.setOption({
+      tooltip: {
+        trigger: 'item',
+        formatter: params => {
+          const item = params.data || {};
+          return `
+            <strong>${params.name}</strong><br>
+            GÜBRETAŞ Bölgesi: ${item.region || '-'}<br>
+            Tüketim Miktarı: ${fmtQ(item.consumption || 0)}<br>
+            <span style="color:#2563eb">
+              Filtrelemek için tıklayın
+            </span>
+          `;
+        }
+      },
+
+      
+
+      series: [{
+        name: 'GÜBRETAŞ Tüketim',
+        type: 'map',
+        map: 'GubretasTurkey',
+        roam: false,
+        selectedMode: 'single',
+        data: mapData,
+
+        label: {
+          show: true,
+          fontSize: 9,
+          color: '#263238'
+        },
+
+        itemStyle: {
+  areaColor: '#d1d5db',
+  borderColor: '#ffffff',
+  borderWidth: 1.2
+},
+
+        emphasis: {
+          label: {
+            show: true,
+            fontWeight: 'bold',
+            color: '#111827'
+          },
+          itemStyle: {
+            borderColor: '#111827',
+            borderWidth: 2
+          }
+        },
+
+        select: {
+          itemStyle: {
+            borderColor: '#111827',
+            borderWidth: 2,
+            areaColor: '#facc15'
+          },
+          label: {
+            color: '#111827',
+            fontWeight: 'bold'
+          }
+        }
+      }]
+    }, true);
+
+    consumptionTurkeyChart.off('click');
+
+    consumptionTurkeyChart.on('click', params => {
+      if (params.componentType !== 'series') return;
+
+      const clicked = String(params.name || '').trim();
+
+      consumptionSelectedProvince =
+        consumptionProvinceKey(consumptionSelectedProvince) ===
+        consumptionProvinceKey(clicked)
+          ? ''
+          : clicked;
+
+      renderConsumptionPage();
+    });
+
+    consumptionTurkeyChart.resize();
+
+  } catch (error) {
+    console.error('Tüketim haritası hatası:', error);
+    el.innerHTML = `
+      <div style="padding:25px;color:#b42318;text-align:center;">
+        Türkiye haritası yüklenemedi. İnternet bağlantısını kontrol edin.
+      </div>`;
+  }
+}
+
+window.addEventListener('resize', () => {
+  if (consumptionTurkeyChart) {
+    consumptionTurkeyChart.resize();
+  }
+});
 function renderConsumptionPage(){
   const grid=document.getElementById('consumptionKpiGrid');
   const ids=['consumptionRegionPage','consumptionTkkPage','consumptionIlPage'];
@@ -2068,9 +2379,29 @@ function renderConsumptionPage(){
     ids.forEach(i=>document.getElementById(i).innerHTML=''); return;
   }
   const years=getSelectedYearsAll();
-  const match=buildRowMatcher(CONS_FILTER_IDS);
-  const rows=data.filter(r=>years.includes(String(r['Yıl']??'').trim())&&match(r));
-  info.textContent=`${years.join(' • ')} | Filtrelenen kayıt: ${fmt(rows.length)}`;
+const match = buildRowMatcher(CONS_FILTER_IDS);
+
+// Önce mevcut yıl ve diğer filtreleri uygula.
+const baseRows = data.filter(r =>
+  years.includes(String(r['Yıl'] ?? '').trim()) && match(r)
+);
+
+// Haritadan seçilmiş il varsa tüm analizlere uygula.
+const rows = consumptionSelectedProvince
+  ? baseRows.filter(r =>
+      consumptionProvinceKey(r['İl']) ===
+      consumptionProvinceKey(consumptionSelectedProvince)
+    )
+  : baseRows;
+
+// Harita, il seçilse bile diğer aktif filtrelere göre Türkiye'yi göstermeye devam eder.
+renderConsumptionTurkeyMap(baseRows);
+ info.textContent =
+  `${years.join(' • ')} | ` +
+  (consumptionSelectedProvince
+    ? `Seçilen İl: ${consumptionSelectedProvince} | `
+    : '') +
+  `Filtrelenen kayıt: ${fmt(rows.length)}`;
   grid.innerHTML=years.map(y=>{
     const rs=rows.filter(r=>String(r['Yıl']??'').trim()===y);
     const total=rs.reduce((a,r)=>a+(Number(r['TÜKETİM MİKTARI'])||0),0);
@@ -2384,8 +2715,8 @@ function hideLivePage(){
 <section id="aiAssistantPanel" role="dialog" aria-label="GÜBRETAŞ Yapay Zekâ Satış Asistanı">
   <header class="ai-head"><div><div class="ai-head-title">✦ GÜBRETAŞ Satış Asistanı</div><div class="ai-head-sub">Yerel veri analizi • İnternet ve API gerekmez</div></div><div style="display:flex;gap:4px;align-items:center"><button id="aiAssistantClose" type="button" aria-label="Kapat">×</button></div></header>
 
-  <div class="ai-suggestions"><button type="button" data-ai-q="Bütçe gerçekleşmesini bölge bazında analiz et; en geride kalanları sırala.">Bölge analizi</button><button type="button" data-ai-q="Bütçesi olup satışı sıfır olan ürünleri bul ve önem sırasına koy.">Satışsız ürünler</button><button type="button" data-ai-q="Satış yöneticilerinin performansını bütçe gerçekleşmesine göre değerlendir.">Yönetici performansı</button><button type="button" data-ai-q="Yönetim için kısa bir özet ve gönderime hazır e-posta taslağı oluştur.">Yönetici e-postası</button></div>
-  <div id="aiAssistantMessages" aria-live="polite"><div class="ai-msg assistant">Merhaba! Google Sheets'ten çekilen veriyi bu tarayıcıda analiz edebilirim. API anahtarı gerekmez. Bölge, ürün, yönetici, yıl ve bütçe gerçekleşmesiyle ilgili sorularını yazabilirsin. Sonuçlar yüklenen verilerden hesaplanır; veride bulunmayan nedenleri varsaymam.</div></div>
+  <div class="ai-suggestions"><button type="button" data-ai-q="Bütçe gerçekleşmesini bölge bazında analiz et; en geride kalanları sırala.">Bölge analizi</button><button type="button" data-ai-q="Bütçesi olup satışı sıfır olan ürünleri bul ve önem sırasına koy.">Satışsız ürünler</button><button type="button" data-ai-q="Satış yöneticilerinin performansını bütçe gerçekleşmesine göre değerlendir.">Yönetici performansı</button><button type="button" data-ai-q="Yönetim için kısa bir özet ve gönderime hazır e-posta taslağı oluştur.">Yönetici e-postası</button><button type="button" data-ai-q="Yıl sonu satış tahmini ve hedefi tutturmak için gereken satışı hesapla.">📈 Yıl sonu tahmini</button><button type="button" data-ai-q="Gelecek ay için satış tahmini ver.">Gelecek ay tahmini</button><button type="button" data-ai-q="Yardım: neler sorabilirim?">❓ Yardım</button></div>
+  <div id="aiAssistantMessages" aria-live="polite"><div class="ai-msg assistant">Merhaba! Google Sheets'ten çekilen veriyi bu tarayıcıda analiz edebilirim. API anahtarı gerekmez. Bölge, ürün, yönetici, yıl ve bütçe gerçekleşmesiyle ilgili sorularını yazabilirsin. Sonuçlar yüklenen verilerden hesaplanır; veride bulunmayan nedenleri varsaymam. Planlama sorularını da yanıtlarım (yıl sonu tahmini, hedef için gereken satış, gelecek ay). Neler sorabileceğini görmek için "yardım" yaz.</div></div>
   <form id="aiAssistantForm" class="ai-compose"><textarea id="aiAssistantQuestion" placeholder="Örn. 2026 yılında bütçesi olup satışı olmayan ürünleri analiz et..." required></textarea><div class="ai-compose-row"><small id="aiAssistantStatus">Yerel analiz etkin • Veriler cihazında kalır.</small><button id="aiAssistantSend" class="ai-send" type="submit">Gönder ↑</button></div></form>
 </section>
 <script id="ai-assistant-client">
@@ -2413,11 +2744,153 @@ function hideLivePage(){
  function sumAI(rows){return rows.reduce((a,r)=>{a.budget+=Number(r['Bütçe'])||0;a.sales+=Number(r['Satış'])||0;return a},{rows:rows.length,budget:0,sales:0})}
  function groupAI(rows,key){const m=new Map();rows.forEach(r=>{const name=String(r[key]??'').trim()||'(Boş)';if(!m.has(name))m.set(name,{name,rows:0,budget:0,sales:0});const x=m.get(name);x.rows++;x.budget+=Number(r['Bütçe'])||0;x.sales+=Number(r['Satış'])||0});return [...m.values()].map(x=>({...x,diff:x.sales-x.budget,pct:x.budget?x.sales/x.budget*100:0})).sort((a,b)=>b.sales-a.sales)}
  function reportGroup(title,list,limit=10){if(!list.length)return title+': Bu kırılımda veri bulunamadı.';return title+'\n'+list.slice(0,limit).map((x,i)=>`${i+1}. ${x.name} — Satış: ${moneyAI(x.sales)} | Bütçe: ${moneyAI(x.budget)} | Fark: ${moneyAI(x.diff)} | Gerçekleşme: ${pctAI(x.pct)}`).join('\n')}
- function localAnalyze(q){
+ 
+  /* ===== PLANLAMA VE TAHMİN (deterministik hesap) ===== */
+  const MONTH_TR=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+  const PLAN_RE=/tahmin|öngör|projeksiyon|yıl sonu|ay sonu|gelecek|önümüzdeki|planla|plan yap|tutturmak|tutturab|tutturur|tutturam|hedefi? yakala|ne kadar satmal|kaç satmal|gerekli satış|gereken satış|kalan (ay|bütçe|hedef)|günlük satış hedefi|aylık satış hedefi|hedef için/;
+  const HELP_RE=/yardım|yardim|neler sorabilirim|ne sorabilirim|örnek soru|nasıl kullan/;
+  const normP=v=>String(v??'').toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ı/g,'i').replace(/[^a-z0-9]+/g,' ').trim();
+  const MIDX_P={ocak:1,subat:2,mart:3,nisan:4,mayis:5,haziran:6,temmuz:7,agustos:8,eylul:9,ekim:10,kasim:11,aralik:12};
+  const _miCache=new Map();
+  function monthIdx(v){const s0=String(v??'');let c=_miCache.get(s0);if(c===undefined){c=_monthIdxRaw(s0);_miCache.set(s0,c);}return c;}
+  function _monthIdxRaw(v){
+    const raw=String(v??'').trim(); if(!raw) return 0;
+    if(/^\d{1,2}$/.test(raw)){const n=+raw;return n>=1&&n<=12?n:0;}
+    const k=normP(raw).split(' ')[0]; if(MIDX_P[k]) return MIDX_P[k];
+    if(k.length>=3){for(const key in MIDX_P) if(key.startsWith(k.slice(0,3))) return MIDX_P[key];}
+    return 0;
+  }
+  const sumP=a=>a.reduce((x,y)=>x+y,0);
+  const dIM=(y,m)=>new Date(y,m,0).getDate();
+  const pc=(a,b)=>b?pctAI(a/b*100):'-';
+  function helpText(){
+    return '🧭 ASİSTANI DOĞRU KULLANMA REHBERİ\n\nİyi sonuç için soruda şunları belirt: yıl, ürün (Katı / BBG), bölge ve kırılım (bölge / ürün / yönetici / il).\n\nÖrnek sorular:\n• 2026 Katı bütçe gerçekleşmesini bölge bazında sırala\n• Bütçesi olup satışı olmayan ürünleri bul\n• 2026 yıl sonu tahmini ve hedef için gereken satış\n• Hedefi tutturmak için kalan aylarda ne kadar satmalıyız?\n• Gelecek ay satış tahmini\n• Hangi bölgeler yıl sonunda bütçeyi tutturamaz?\n• Yönetici performansını değerlendir\n• Yıl karşılaştır / en çok satan ürünler / en az satan ürün\n\nNotlar:\n• Satış, bütçe, toplam ve gereken tempo rakamları doğrudan veriden hesaplanır (tahmin içermez).\n• Tahminler geçmiş verinin projeksiyonudur; hangi yöntemle hesaplandığı her cevapta yazılır ve garanti değildir.\n• Yıl yazmazsan genel sorularda dashboard yıl filtresi, planlama sorularında en güncel yıl kullanılır.';
+  }
+  function planningReport(allRows,qYear,planDim,applied){
+    const byYear={};
+    allRows.forEach(r=>{
+      const y=String(r['Yıl']??'').trim(), m=monthIdx(r['Ay']);
+      if(!m||!/^20\d{2}$/.test(y)) return;
+      const o=byYear[y]||(byYear[y]={s:Array(12).fill(0),b:Array(12).fill(0)});
+      o.s[m-1]+=Number(r['Satış'])||0; o.b[m-1]+=Number(r['Bütçe'])||0;
+    });
+    const yrs=Object.keys(byYear).sort();
+    if(!yrs.length) return 'Tahmin için "Yıl" ve "Ay" sütunlarında okunabilir veri gerekiyor.';
+    let Y=qYear;
+    if(Y&&!byYear[Y]) return Y+' yılı için veri bulunamadı. Veride bulunan yıllar: '+yrs.join(', ')+'.';
+    if(!Y) Y=yrs.filter(y=>byYear[y].s.some(v=>v!==0)).pop();
+    if(!Y) return 'Satış verisi bulunamadı.';
+    lastYearsUsed=[Y];
+    const S=byYear[Y].s, B=byYear[Y].b, annualB=sumP(B);
+    let lastM=0; for(let i=11;i>=0;i--) if(S[i]!==0){lastM=i+1;break;}
+    const scope='Kapsam: '+(applied.length?applied.join(' • ')+' • ':'')+'Dashboard filtreleri (Yıl/Ay hariç)';
+    if(!lastM) return '📈 PLANLAMA VE TAHMİN — '+Y+'\n'+scope+'\n\n'+Y+' yılında henüz satış verisi yok (yıllık bütçe: '+moneyAI(annualB)+'). Tahmin için en az bir tamamlanmış ay satışı gerekir.';
+    const now=new Date(), dimLast=dIM(+Y,lastM);
+    let partial=false, dEl=dimLast;
+    if(+Y===now.getFullYear()&&lastM===now.getMonth()+1&&now.getDate()<dimLast){
+      partial=true; dEl=Math.max(1,now.getDate()-1);
+      if(typeof parseSaleDate==='function'){
+        const pre=Y+'-'+String(lastM).padStart(2,'0')+'-'; let mx=0;
+        for(const r of allRows){const d=parseSaleDate(r); if(d&&d.startsWith(pre)){const dd=+d.slice(8); if(dd>mx)mx=dd;}}
+        if(mx>dEl) dEl=Math.min(dimLast,mx);
+      }
+    }
+    const cm=partial?lastM-1:lastM;
+    const mtd=partial?S[lastM-1]:0;
+    if(cm<1) return '📈 PLANLAMA VE TAHMİN — '+Y+'\n'+scope+'\n\nHenüz tamamlanmış ay yok; '+MONTH_TR[lastM-1]+' ayında şu ana kadar satış: '+moneyAI(mtd)+'. Güvenilir tahmin için en az bir ayın tamamlanması gerekir.';
+    const ytdS=sumP(S.slice(0,cm)), ytdB=sumP(B.slice(0,cm));
+    const sold=ytdS+mtd, remTarget=annualB-sold;
+    let remDays=partial?(dimLast-dEl):0; for(let m=lastM+1;m<=12;m++) remDays+=dIM(+Y,m);
+    const compDays=sumP(Array.from({length:cm},(_,i)=>dIM(+Y,i+1)));
+    const curAvg=ytdS/cm, curDaily=ytdS/compDays;
+    const L=[];
+    L.push('📈 PLANLAMA VE TAHMİN — '+Y);
+    L.push(scope);
+    L.push('Veri dayanağı: son veri ayı '+MONTH_TR[lastM-1]+(partial?' (ay henüz bitmedi; hesaplar '+cm+' tamamlanmış aya dayanır)':' (tamamlanmış kabul edildi)')+'.');
+    L.push('');
+    L.push('1) MEVCUT DURUM (kesin hesap)');
+    L.push('• Yıllık bütçe: '+moneyAI(annualB));
+    L.push('• Satış (Ocak–'+MONTH_TR[cm-1]+'): '+moneyAI(ytdS)+' | Aynı dönem bütçe: '+moneyAI(ytdB)+' | Gerçekleşme: '+pc(ytdS,ytdB));
+    if(partial) L.push('• '+MONTH_TR[lastM-1]+' ayı şu ana kadar: '+moneyAI(mtd)+' (ay bütçesi: '+moneyAI(B[lastM-1])+')');
+    L.push('• Yıllık bütçeye göre toplam gerçekleşme: '+pc(sold,annualB));
+    if(remDays<=0||remTarget<=0){
+      L.push(''); L.push(remTarget<=0?'✅ Yıllık bütçe tamamlandı (fazla: '+moneyAI(-remTarget)+').':'Yıl tamamlandı.');
+    } else {
+      const dailyReq=remTarget/remDays, monthlyEq=dailyReq*365/12;
+      L.push('');
+      L.push('2) HEDEF İÇİN GEREKEN TEMPO (kesin hesap)');
+      L.push('• Kalan hedef: '+moneyAI(remTarget)+' | Kalan gün: '+remDays);
+      L.push('• Gerekli günlük satış: '+moneyAI(dailyReq)+' | Gerekli aylık (≈30 gün): '+moneyAI(monthlyEq));
+      L.push('• Şu anki tempo: günlük '+moneyAI(curDaily)+' | aylık ortalama '+moneyAI(curAvg));
+      const ratio=curDaily?dailyReq/curDaily:0;
+      L.push('• Gereken tempo mevcut tempoya göre '+(ratio>=1?'%'+fmtAI((ratio-1)*100)+' daha yüksek':'%'+fmtAI((1-ratio)*100)+' daha düşük')+'.');
+      // yöntemler
+      const remIdx=[]; for(let i=cm;i<12;i++) remIdx.push(i);
+      const priors=yrs.filter(y=>+y<+Y&&byYear[y].s[11]>0&&byYear[y].s.filter(v=>v>0).length>=10);
+      const mA=ytdS+curAvg*(12-cm);
+      const mC=ytdS+sumP(remIdx.map(i=>B[i]));
+      let mB=null, growth=null, seasF=null, base=null;
+      if(priors.length){
+        base=Array.from({length:12},(_,i)=>sumP(priors.map(y=>byYear[y].s[i]))/priors.length);
+        const priorYTD=sumP(base.slice(0,cm));
+        if(priorYTD>0){ growth=ytdS/priorYTD; seasF=base.map(v=>v*growth); mB=ytdS+sumP(remIdx.map(i=>seasF[i])); }
+      }
+      L.push('');
+      L.push('3) YIL SONU SATIŞ TAHMİNİ (projeksiyon)');
+      L.push('• Mevcut hız (aylık ortalama × kalan ay): '+moneyAI(mA)+' → gerçekleşme '+pc(mA,annualB));
+      if(mB!==null) L.push('• Mevsimsellik ('+priors.join(', ')+' yılları, bu yılın önceki yıllara oranı %'+fmtAI(growth*100)+'): '+moneyAI(mB)+' → gerçekleşme '+pc(mB,annualB));
+      else L.push('• Mevsimsellik: tamamlanmış önceki yıl verisi bulunamadığı için hesaplanamadı.');
+      L.push('• Bütçe temposu (kalan aylar bütçe kadar satılırsa): '+moneyAI(mC)+' → gerçekleşme '+pc(mC,annualB));
+      const totals=[mA,mC].concat(mB!==null?[mB]:[]);
+      L.push('→ Beklenen aralık: '+moneyAI(Math.min(...totals))+' – '+moneyAI(Math.max(...totals))+' (gerçekleşme '+pc(Math.min(...totals),annualB)+' – '+pc(Math.max(...totals),annualB)+')');
+      // kalan aylar
+      L.push('');
+      L.push('4) KALAN AYLAR');
+      const lastPrior=priors.length?priors[priors.length-1]:null;
+      remIdx.forEach(i=>{
+        let line='• '+MONTH_TR[i]+': Bütçe '+moneyAI(B[i]);
+        if(seasF) line+=' | Mevsimsel tahmin '+moneyAI(seasF[i]);
+        if(lastPrior) line+=' | '+lastPrior+' satış '+moneyAI(byYear[lastPrior].s[i]);
+        if(partial&&i===lastM-1) line+=' | şu ana kadar '+moneyAI(mtd);
+        L.push(line);
+      });
+      if(lastM<12){
+        const nx=lastM; // 0-tabanlı: bir sonraki ay
+        const last3=S.slice(Math.max(0,cm-3),cm); const a3=sumP(last3)/last3.length;
+        L.push('');
+        L.push('➡ Gelecek ay ('+MONTH_TR[nx]+'): son '+last3.length+' ay ortalaması '+moneyAI(a3)+(seasF?' | mevsimsel tahmin '+moneyAI(seasF[nx]):'')+' | bütçe '+moneyAI(B[nx]));
+      }
+      if(partial){
+        const proj=mtd/dEl*dimLast;
+        L.push('');
+        L.push('5) AY İÇİ SEYİR — '+MONTH_TR[lastM-1]);
+        L.push('• '+dEl+'. güne kadar satış: '+moneyAI(mtd)+' | günlük ortalama: '+moneyAI(mtd/dEl)+' | ay sonu tahmini: '+moneyAI(proj)+' (ay bütçesi '+moneyAI(B[lastM-1])+' → '+pc(proj,B[lastM-1])+')');
+      }
+      // riskli kırılımlar
+      const gkey=(planDim==='Ay'||planDim==='Yıl')?'Bölge':planDim;
+      const gm=new Map();
+      allRows.forEach(r=>{
+        if(String(r['Yıl']??'').trim()!==Y) return; const m=monthIdx(r['Ay']); if(!m) return;
+        const n=String(r[gkey]??'').trim()||'(Boş)';
+        let o=gm.get(n); if(!o){o={n,y:0,b:0};gm.set(n,o);}
+        o.b+=Number(r['Bütçe'])||0; if(m<=cm) o.y+=Number(r['Satış'])||0;
+      });
+      const risk=[...gm.values()].filter(o=>o.b>0).map(o=>{const proj=o.y+o.y/cm*(12-cm);return {n:o.n,b:o.b,proj,short:o.b-proj};}).filter(o=>o.short>0).sort((a,b)=>b.short-a.short).slice(0,7);
+      L.push('');
+      L.push((partial?'6)':'5)')+' RİSKLİ '+gkey.toLocaleUpperCase('tr-TR')+' (mevcut hızla yıl sonu bütçeyi tutturamayanlar)');
+      if(!risk.length) L.push('• Mevcut hızla tüm kırılımlar yıllık bütçeyi tutturuyor görünüyor.');
+      else risk.forEach((o,i)=>L.push((i+1)+'. '+o.n+' — Bütçe: '+moneyAI(o.b)+' | Yıl sonu tahmini: '+moneyAI(o.proj)+' ('+pc(o.proj,o.b)+') | Açık: '+moneyAI(o.short)));
+    }
+    L.push('');
+    L.push('ℹ️ Satış, bütçe ve gereken tempo rakamları doğrudan veriden hesaplanır. Yıl sonu ve gelecek ay değerleri geçmiş veriden türetilen projeksiyondur; fiyat, hava, kampanya gibi veride olmayan etkileri içermez ve garanti değildir.');
+    return L.join('\n');
+  }
+  function localAnalyze(q){
    if(!Array.isArray(data)||!data.length)return "Henüz veri yüklenmemiş. Önce admin ekranından Google Sheets verisini çek.";
    const t=q.toLocaleLowerCase('tr-TR');
    const _qYear=t.match(/\b(20\d{2})\b/);
    const _match=buildRowMatcher();
+    let allRows=data.filter(buildRowMatcher(LIVE_FILTER_IDS));
    let rows, yearsUsed;
    if(_qYear){ yearsUsed=[_qYear[1]]; rows=data.filter(r=>String(r['Yıl']??'').trim()===_qYear[1]&&_match(r)); }
    else { yearsUsed=getTableYears(); rows=data.filter(r=>yearsUsed.includes(String(r['Yıl']??'').trim())&&_match(r)); }
@@ -2427,17 +2900,25 @@ function hideLivePage(){
    // Sorudaki açık yıl, ürün grubu ve bölge koşullarını dashboard filtrelerine ekle.
    const yearMatch=t.match(/\b(20\d{2})\b/);
    if(yearMatch){applied.push('Yıl: '+yearMatch[1]);}
-   if(/\bkat[iı]\b/.test(t)){
-     rows=rows.filter(r=>{const g=normAI(r['Ürün Grubu']??r['ÜrünGrubu']??r['Grup']??'');return g==='kati'||g.includes('kati kimyevi')||g.startsWith('kati ');});
+   if(/(^|[^a-zçğıöşü0-9])kat[iı]($|[^a-zçğıöşü0-9])/.test(t)){
+     const _fKati=r=>{for(const c of [r['Ürün'],r['Ürün Grubu'],r['ÜrünGrubu'],r['Grup']]){const g=normAI(c??'');if(g==='kati'||g.includes('kati kimyevi')||g.startsWith('kati '))return true;}return false;};
+      rows=rows.filter(_fKati);allRows=allRows.filter(_fKati);
      applied.push('Ürün Grubu: Katı');
-   } else if(/\bbb[gğ]\b|bitki besleme grubu/.test(t)){
-     rows=rows.filter(r=>{const g=normAI(r['Ürün Grubu']??r['ÜrünGrubu']??'');return g.includes('bbg')||g.includes('bitki besleme');});applied.push('Ürün Grubu: BBG');
+   } else if(/(^|[^a-zçğıöşü0-9])bb[gğ]($|[^a-zçğıöşü0-9])|bitki besleme grubu/.test(t)){
+     const _fBbg=r=>{for(const c of [r['Ürün'],r['Ürün Grubu'],r['ÜrünGrubu']]){const g=normAI(c??'');if(g.includes('bbg')||g.includes('bitki besleme'))return true;}return false;};
+      rows=rows.filter(_fBbg);allRows=allRows.filter(_fBbg);applied.push('Ürün Grubu: BBG');
    }
    const knownRegions=['Batı Akdeniz','Doğu Akdeniz','Güneydoğu Anadolu','İç Anadolu','Marmara','Karadeniz','Ege','GAP'];
    const _nt=' '+normAI(t)+' ';
    const requestedRegion=knownRegions.find(region=>_nt.includes(' '+normAI(region)+' '));
-   if(requestedRegion){const wanted=normAI(requestedRegion);rows=rows.filter(r=>normAI(r['Bölge'])===wanted);applied.push('Bölge: '+requestedRegion);}
-   if(!rows.length)return 'Sorudaki koşullara göre kayıt bulunamadı. Uygulanan koşullar: '+(applied.join(', ')||'mevcut dashboard filtreleri')+'. Dashboard filtrelerini ve Excel sütunlarındaki yıl/bölge/ürün grubu değerlerini kontrol et.';
+   if(requestedRegion){const wanted=normAI(requestedRegion);rows=rows.filter(r=>normAI(r['Bölge'])===wanted);allRows=allRows.filter(r=>normAI(r['Bölge'])===wanted);applied.push('Bölge: '+requestedRegion);}
+   if(HELP_RE.test(t)) return helpText();
+    if(PLAN_RE.test(t)){
+      const planDim=t.includes('yönetici')||t.includes('personel')?'Yönetici':t.includes('ürün')?'Ürün Adı':t.includes('il baz')||t.includes('şehir')?'İl':t.includes('tkk')?'TKK Bölge':'Bölge';
+      const rep_=planningReport(allRows,_qYear?_qYear[1]:null,planDim,applied);
+      return rep_;
+    }
+    if(!rows.length)return 'Sorudaki koşullara göre kayıt bulunamadı. Uygulanan koşullar: '+(applied.join(', ')||'mevcut dashboard filtreleri')+'. Dashboard filtrelerini ve Google Sheets sütunlarındaki yıl/bölge/ürün grubu değerlerini kontrol et.';
    const total=sumAI(rows), realization=total.budget?total.sales/total.budget*100:0, gap=total.sales-total.budget;
    const dimension=t.includes('yönetici')||t.includes('personel')?'Yönetici':t.includes('ürün grubu')||t.includes('ürün grupları')?'Ürün Grubu':t.includes('ürün')?'Ürün Adı':t.includes('il baz')||t.includes('şehir')?'İl':t.includes('aylık')||t.includes('aylara')||t.includes('ay baz')?'Ay':t.includes('tkk')?'TKK Bölge':t.includes('yıl baz')||t.includes('yıllara')?'Yıl':'Bölge';
    const groups=groupAI(rows,dimension);
@@ -2473,9 +2954,203 @@ function hideLivePage(){
    }
    // Default answer: useful KPI snapshot and best matching breakdown.
    lastUnderstood=false;
-   return `Sorunu tam olarak anlayamadım; bu yüzden genel görünümü gösteriyorum.\n\n• Filtrelenmiş kayıt: ${fmtAI(rows.length)}\n• Bütçe: ${moneyAI(total.budget)}\n• Satış: ${moneyAI(total.sales)}\n• Fark (Satış − Bütçe): ${moneyAI(gap)}\n• Gerçekleşme: ${pctAI(realization)}\n\n${reportGroup(dimension+' bazında sonuçlar',groups,10)}\n\nDaha hedefli sonuç için “bütçesi olup satışı olmayan ürünleri bul”, “bölge gerçekleşmesini en düşükten sırala” veya “yönetici performansını analiz et” gibi sorabilirsin.`;
+   return `Sorunu tam olarak anlayamadım; bu yüzden genel görünümü gösteriyorum. (Örnek sorular için "yardım" yazabilirsin.)\n\n• Filtrelenmiş kayıt: ${fmtAI(rows.length)}\n• Bütçe: ${moneyAI(total.budget)}\n• Satış: ${moneyAI(total.sales)}\n• Fark (Satış − Bütçe): ${moneyAI(gap)}\n• Gerçekleşme: ${pctAI(realization)}\n\n${reportGroup(dimension+' bazında sonuçlar',groups,10)}\n\nDaha hedefli sonuç için “bütçesi olup satışı olmayan ürünleri bul”, “bölge gerçekleşmesini en düşükten sırala” veya “yönetici performansını analiz et” gibi sorabilirsin.`;
  }
- function sendQuestion(q){if(!q.trim())return;addMessage(q,'user');question.value='';send.disabled=true;status.textContent='Yüklenen veriler taranıyor…';const pending=addMessage('Dashboard verileri taranıyor ve toplamlar hesaplanıyor…','assistant');try{const _raw=localAnalyze(q);const answer=(/^Henüz veri yüklenmemiş/.test(_raw)||/^Sorudaki koşullara göre kayıt bulunamadı/.test(_raw))?_raw:contextHeader()+_raw;pending.remove();addMessage(answer,'assistant',true);history.push({role:'user',content:q},{role:'assistant',content:answer});history=history.slice(-12);status.textContent='Yerel analiz tamamlandı • Yıllar: '+(lastYearsUsed.join(', ')||'-');}catch(e){pending.remove();addMessage('Veri analizi yapılamadı: '+(e.message||'Bilinmeyen hata')+'\n\nÖnce dashboard verisinin yüklü olduğunu ve filtrelerin doğru seçildiğini kontrol et.','error');status.textContent='Analiz hatası';}finally{send.disabled=false;question.focus()}}
+
+ /* ===== CLAUDE ENTEGRASYONU — araçlar tarayıcıda çalışır; rakamlar veriden hesaplanır, model yalnızca yorumlar ===== */
+ const AI_COLS={yil:'Yıl',bolge:'Bölge',urun:'Ürün',urun_grubu:'Ürün Grubu',urun_adi:'Ürün Adı',il:'İl',yonetici:'Yönetici',tkk_bolge:'TKK Bölge',cari:'Cari Hesap Adı',dagitim_kanali:'Dağıtım Kanalı',kooperatif:'KOOPERATİF ADI'};
+ const AI_METRICS={satis:'Satış',butce:'Bütçe',bakiye:'Bakiye',siparis:'Sipariş',tuketim:'TÜKETİM MİKTARI'};
+ const _nrmCache=new Map();
+ const nrm=v=>{const s=String(v??'');let x=_nrmCache.get(s);if(x===undefined){x=normP(s);_nrmCache.set(s,x);}return x;};
+ const toArr=v=>v==null||v===''?[]:(Array.isArray(v)?v:[v]);
+ const r2=v=>Math.round((Number(v)||0)*100)/100;
+ let _distRef=null,_distCache={},aiHistory=[];
+ function aiRows(){return currentRegion?data.filter(r=>String(r['Bölge']??'').trim()===String(currentRegion).trim()):data;}
+ function aiDistinct(col){
+  if(_distRef!==data){_distRef=data;_distCache={};}
+  if(_distCache[col]) return _distCache[col];
+  const m=new Map();
+  for(const r of aiRows()){const raw=String(r[col]??'').trim(); if(!raw) continue; const n=nrm(raw); let o=m.get(n); if(!o){o={name:raw,count:0};m.set(n,o);} o.count++;}
+  _distCache[col]=m; return m;
+ }
+ function aiBuildFilter(f,skip){
+  f=f||{}; skip=skip||[]; const preds=[],notes=[],unmatched=[];
+  for(const key of Object.keys(AI_COLS)){
+    if(skip.includes(key)) continue;
+    const vals=toArr(f[key]); if(!vals.length) continue;
+    const col=AI_COLS[key], dist=aiDistinct(col), ok=new Set();
+    vals.forEach(v=>{
+      const n=nrm(v);
+      if(dist.has(n)){ok.add(n);return;}
+      const cands=[...dist.keys()].filter(k=>n&&(k.includes(n)||(k.length>=3&&n.includes(k))));
+      if(cands.length===1){ok.add(cands[0]);notes.push(key+': "'+v+'" → "'+dist.get(cands[0]).name+'" olarak eşleştirildi');}
+      else unmatched.push({filtre:key,deger:String(v),yakin_degerler:cands.slice(0,8).map(c=>dist.get(c).name)});
+    });
+    preds.push(r=>ok.has(nrm(r[col])));
+  }
+  if(!skip.includes('ay')&&toArr(f.ay).length){
+    const ms=toArr(f.ay).map(monthIdx).filter(Boolean);
+    if(!ms.length) unmatched.push({filtre:'ay',deger:String(toArr(f.ay)),yakin_degerler:MONTH_TR});
+    else {const set=new Set(ms);preds.push(r=>set.has(monthIdx(r['Ay'])));}
+  }
+  const pd=x=>x?parseSaleDate({'Satış Tarihi':x}):null;
+  const d1=pd(f.tarih_baslangic), d2=pd(f.tarih_bitis);
+  if(f.tarih_baslangic&&!d1) unmatched.push({filtre:'tarih_baslangic',deger:String(f.tarih_baslangic),yakin_degerler:['GG.AA.YYYY veya YYYY-AA-GG biçiminde yazın']});
+  if(f.tarih_bitis&&!d2) unmatched.push({filtre:'tarih_bitis',deger:String(f.tarih_bitis),yakin_degerler:['GG.AA.YYYY veya YYYY-AA-GG biçiminde yazın']});
+  if(d1||d2) preds.push(r=>{const d=parseSaleDate(r);return !!d&&(!d1||d>=d1)&&(!d2||d<=d2);});
+  return {match:r=>{for(let i=0;i<preds.length;i++) if(!preds[i](r)) return false; return true;},notes,unmatched,hasDate:!!(d1||d2)};
+ }
+ function aiGroupVal(r,k){
+  if(k==='ay'){const m=monthIdx(r['Ay']);return {v:m?MONTH_TR[m-1]:'(Boş)',s:String(m).padStart(2,'0')};}
+  if(k==='gun'){const d=parseSaleDate(r);return d?{v:d.slice(8)+'.'+d.slice(5,7)+'.'+d.slice(0,4),s:d}:null;}
+  if(k==='tarih_ay'){const d=parseSaleDate(r);return d?{v:d.slice(0,7),s:d.slice(0,7)}:null;}
+  const v=String(r[AI_COLS[k]]??'').trim()||'(Boş)'; return {v,s:v};
+ }
+ function toolQuery(inp){
+  const flt=aiBuildFilter(inp.filtreler);
+  const gb=toArr(inp.grupla).filter(k=>AI_COLS[k]||['ay','gun','tarih_ay'].includes(k));
+  let mets=toArr(inp.metrikler).filter(k=>AI_METRICS[k]); if(!mets.length) mets=['satis','butce'];
+  const chrono=gb.some(k=>k==='ay'||k==='gun'||k==='tarih_ay');
+  const needDate=gb.some(k=>k==='gun'||k==='tarih_ay');
+  const grp=new Map(), tot={kayit:0}; mets.forEach(m=>tot[m]=0);
+  let matched=0;
+  for(const r of aiRows()){
+    if(!flt.match(r)) continue;
+    let key='',vals={},sk='',skip=false;
+    for(const k of gb){const g=aiGroupVal(r,k); if(!g){skip=true;break;} vals[k]=g.v; key+=g.v+'\u0001'; sk+=g.s+'\u0001';}
+    if(skip) continue;
+    matched++; tot.kayit++;
+    let o=grp.get(key); if(!o){o={vals,sk,kayit:0};mets.forEach(m=>o[m]=0);grp.set(key,o);}
+    o.kayit++;
+    mets.forEach(m=>{const x=Number(r[AI_METRICS[m]])||0; o[m]+=x; tot[m]+=x;});
+  }
+  const list=[...grp.values()];
+  const om=AI_METRICS[inp.sirala_metrik]?inp.sirala_metrik:mets[0], asc=inp.yon==='artan';
+  if(chrono&&!inp.sirala_metrik) list.sort((a,b)=>a.sk<b.sk?-1:a.sk>b.sk?1:0);
+  else list.sort((a,b)=>asc?a[om]-b[om]:b[om]-a[om]);
+  const lim=Math.max(1,Math.min(chrono?400:100,parseInt(inp.limit,10)||(chrono?400:30)));
+  const rows=list.slice(0,lim).map(o=>{
+    const x=Object.assign({},o.vals); mets.forEach(m=>x[m]=r2(o[m])); x.kayit=o.kayit;
+    if(mets.includes('satis')&&mets.includes('butce')&&o.butce>0) x.gerceklesme_yuzde=r2(o.satis/o.butce*100);
+    return x;
+  });
+  const total={kayit:tot.kayit}; mets.forEach(m=>total[m]=r2(tot[m]));
+  if(mets.includes('satis')&&mets.includes('butce')&&tot.butce>0) total.gerceklesme_yuzde=r2(tot.satis/tot.butce*100);
+  const warn=[];
+  if(flt.unmatched.length) warn.push('Bazı filtre değerleri veride bulunamadı; ilgili filtre sonucu boşaltır. sutun_degerleri aracıyla doğru adı bulup tekrar sorgula.');
+  if((flt.hasDate||needDate)&&mets.includes('butce')) warn.push('Satış Tarihi kullanıldığı için tarihsiz bütçe satırları hariçtir; bütçe değeri eksik/0 olabilir. Bütçe karşılaştırması için tarih yerine ay/yıl filtresi kullan.');
+  if(needDate) warn.push('Satış Tarihi olmayan satırlar bu gruplamaya dahil edilmedi.');
+  return {eslesen_satir_sayisi:matched,toplam:total,gruplar:rows,toplam_grup_sayisi:list.length,gosterilen:rows.length,kesildi:list.length>rows.length,filtre_notlari:flt.notes,eslesmeyen_filtreler:flt.unmatched,uyarilar:warn};
+ }
+ function toolDistinct(inp){
+  const col=AI_COLS[inp.sutun]; if(!col) return {hata:'Geçersiz sütun. Geçerli değerler: '+Object.keys(AI_COLS).join(', ')};
+  const q=nrm(inp.icerir||''), lim=Math.max(1,Math.min(100,parseInt(inp.limit,10)||40));
+  const all=[...aiDistinct(col).entries()].filter(([n])=>!q||n.includes(q)).map(([,o])=>o).sort((a,b)=>b.count-a.count);
+  return {sutun:inp.sutun,toplam_farkli_deger:all.length,degerler:all.slice(0,lim).map(o=>({deger:o.name,kayit:o.count}))};
+ }
+ function toolOverview(){
+  const rows=aiRows(); const yrs=[...aiDistinct('Yıl').values()].map(o=>o.name).sort();
+  let first='',last=''; for(const r of rows){const d=parseSaleDate(r); if(d){if(!first||d<first)first=d; if(!last||d>last)last=d;}}
+  const fmtD=d=>d?d.slice(8)+'.'+d.slice(5,7)+'.'+d.slice(0,4):null;
+  const top=(col,n)=>[...aiDistinct(col).values()].sort((a,b)=>b.count-a.count).slice(0,n).map(o=>o.name);
+  return {kayit_sayisi:rows.length,yillar:yrs,bolgeler:top('Bölge',30),urun_ana_gruplari:top('Ürün',30),alt_gruplar_ilk_30:top('Ürün Grubu',30),dagitim_kanallari:top('Dağıtım Kanalı',20),satis_tarihi_araligi:first?{ilk:fmtD(first),son:fmtD(last)}:null,bolge_kilidi:currentRegion||null,sutunlar:Object.keys(rows[0]||{}).filter(k=>!k.startsWith('_'))};
+ }
+ function toolForecast(inp){
+  const flt=aiBuildFilter(inp.filtreler,['yil','ay']);
+  const rows=aiRows().filter(flt.match);
+  const kmap={bolge:'Bölge',urun_adi:'Ürün Adı',il:'İl',yonetici:'Yönetici',tkk_bolge:'TKK Bölge'};
+  const fx=inp.filtreler||{}; const ap=[]; Object.keys(AI_COLS).forEach(k=>{if(k!=='yil'&&toArr(fx[k]).length) ap.push(AI_COLS[k]+': '+toArr(fx[k]).join(', '));});
+  const yil=inp.yil?String(inp.yil):(toArr(fx.yil)[0]?String(toArr(fx.yil)[0]):null);
+  return {rapor:planningReport(rows,yil,kmap[inp.kirilim]||'Bölge',ap),eslesmeyen_filtreler:flt.unmatched,filtre_notlari:flt.notes};
+ }
+ function runAiTool(name,inp){
+  if(!Array.isArray(data)||!data.length) return {hata:'Veri yüklenmemiş.'};
+  if(name==='veri_ozeti') return toolOverview();
+  if(name==='sorgula') return toolQuery(inp||{});
+  if(name==='sutun_degerleri') return toolDistinct(inp||{});
+  if(name==='tahmin_planlama') return toolForecast(inp||{});
+  return {hata:'Bilinmeyen araç: '+name};
+ }
+ const FILTER_PROPS={yil:{type:'array',items:{type:'string'},description:'Yıllar, metin olarak. Örn. ["2026"]'},ay:{type:'array',items:{type:'string'},description:'Ay adları. Örn. ["Kasım","Aralık"]'},bolge:{type:'array',items:{type:'string'}},urun:{type:'array',items:{type:'string'},description:'Ana ürün grubu (Ürün sütunu). Örn. ["KATI"] veya ["BBG"]'},urun_grubu:{type:'array',items:{type:'string'},description:'Alt grup (Ürün Grubu sütunu)'},urun_adi:{type:'array',items:{type:'string'}},il:{type:'array',items:{type:'string'}},yonetici:{type:'array',items:{type:'string'}},tkk_bolge:{type:'array',items:{type:'string'}},cari:{type:'array',items:{type:'string'},description:'Cari Hesap Adı'},dagitim_kanali:{type:'array',items:{type:'string'}},kooperatif:{type:'array',items:{type:'string'}},tarih_baslangic:{type:'string',description:'Satış Tarihi başlangıcı (dahil). GG.AA.YYYY veya YYYY-AA-GG'},tarih_bitis:{type:'string',description:'Satış Tarihi bitişi (dahil)'}};
+ const AI_TOOLS=[
+  {name:'veri_ozeti',description:'Veri setinin genel özeti: kayıt sayısı, yıllar, bölgeler, ürün grupları, Satış Tarihi aralığı, sütunlar. Soruya başlarken hangi değerlerin mevcut olduğunu öğrenmek için kullan.',input_schema:{type:'object',properties:{}}},
+  {name:'sorgula',description:'Veriyi filtreleyip gruplayarak Satış, Bütçe, Bakiye, Sipariş, Tüketim toplamlarını KESİN olarak hesaplar. Tüm rakamlar bu araçtan alınmalıdır. grupla boşsa tek toplam döner. Filtre değerleri büyük/küçük harf ve Türkçe karakter farkını tolere eder.',input_schema:{type:'object',properties:{filtreler:{type:'object',properties:FILTER_PROPS},grupla:{type:'array',items:{type:'string',enum:['yil','ay','gun','tarih_ay','bolge','urun','urun_grubu','urun_adi','il','yonetici','tkk_bolge','cari','dagitim_kanali','kooperatif']},description:'Gruplama boyutları. gun ve tarih_ay Satış Tarihi sütununa dayanır.'},metrikler:{type:'array',items:{type:'string',enum:['satis','butce','bakiye','siparis','tuketim']},description:'Varsayılan: satis ve butce'},sirala_metrik:{type:'string',enum:['satis','butce','bakiye','siparis','tuketim']},yon:{type:'string',enum:['azalan','artan']},limit:{type:'integer',description:'En fazla kaç grup dönsün (varsayılan 30, en çok 100; zaman gruplamalarında 400)'}}}},
+  {name:'sutun_degerleri',description:'Bir sütundaki farklı değerleri (ve kayıt sayılarını) listeler; isim araması için "icerir" kullanılabilir. Bir bölge/ürün/cari adının veride tam yazımını bulmak için kullan.',input_schema:{type:'object',properties:{sutun:{type:'string',enum:Object.keys(AI_COLS)},icerir:{type:'string'},limit:{type:'integer'}},required:['sutun']}},
+  {name:'tahmin_planlama',description:'Yıl sonu satış tahmini, hedef (bütçe) için gereken günlük/aylık satış, kalan aylar, gelecek ay tahmini ve riskli kırılımlar için hazır planlama raporu üretir. Gelecek/planlama sorularında kullan. Raporun içindeki kesin hesap ve projeksiyon bölümlerini ayırt ederek aktar.',input_schema:{type:'object',properties:{yil:{type:'string',description:'Hedef yıl; boşsa en güncel yıl'},filtreler:{type:'object',properties:FILTER_PROPS,description:'yil ve ay filtresi yok sayılır'},kirilim:{type:'string',enum:['bolge','urun_adi','il','yonetici','tkk_bolge'],description:'Riskli kırılım tablosu için boyut (varsayılan bolge)'}}}}
+ ];
+ function aiSystemPrompt(){
+  const parts=[]; try{FILTER_FIELDS.forEach(([id,k])=>{const v=getSelectedValues(id);if(v.length)parts.push(k+': '+v.join(', '));});}catch(e){}
+  return 'Sen GÜBRETAŞ satış ve bütçe dashboard\'unun veri analisti asistanısın. Kullanıcı Türkçe yazar; sen de Türkçe cevap ver.\n\n'+
+  'TEMEL KURAL — DOĞRULUK\n• Hiçbir rakamı tahmin ederek, ezberden veya kafadan hesaplayarak yazma. Her kaynak rakam araç sonuçlarından gelmelidir. Araç sonuçlarından basit türetmeler (fark, oran, yüzde, toplam) yapabilirsin.\n• Veride olmayan nedenleri (hava, fiyat, kampanya vb.) uydurma. Yorum yaptığında bunun yorum olduğunu belirt.\n• Birim (ton, TL vb.) veride belirtilmemiştir; birim uydurma, rakamı yalnızca sayı olarak yaz.\n• Eşleşmeyen filtre çıkarsa sutun_degerleri aracıyla doğru adı bul ve yeniden sorgula; sonuç boşsa bunu açıkça söyle.\n• Soru gerçekten cevaplanamayacak kadar belirsizse tek bir netleştirici soru sor; aksi halde makul bir varsayım yapıp varsayımı cevabın başında belirt.\n\n'+
+  'VERİ YAPISI\n• Her satır bir kayıttır. Sütunlar: Yıl, Bölge, Ürün (ana ürün grubu: ör. KATI, BBG), İl, Ay, Yönetici, Bütçe, Satış, Ürün Adı, Ürün Grubu (alt grup), TKK Bölge, Bakiye, Sipariş, Cari Hesap Adı, Dağıtım Kanalı, TÜKETİM MİKTARI, KOOPERATİF ADI, Satış Tarihi.\n• Bütçe satırlarının çoğunda Satış Tarihi yoktur. Tarih filtresi veya gün bazlı gruplama bütçeyi dışarıda bırakır; bütçe karşılaştırması için ay/yıl bazında (tarih kullanmadan) sorgula.\n• Bütçe gerçekleşme % = Satış / Bütçe × 100.\n\n'+
+  'GELECEK VE PLANLAMA\n• Yıl sonu, gelecek ay, hedef için gereken satış gibi sorularda tahmin_planlama aracını kullan. Tahminleri "tahmin" olarak etiketle, aralık ver, yöntemi ve belirsizliği (garanti olmadığını) belirt. Gerekirse sorgula aracıyla ek kırılımlar çıkarıp öneri sun.\n\n'+
+  'CEVAP BİÇİMİ\n• Düz metin yaz; markdown tablo, **kalın** ve # başlık kullanma. Madde işareti olarak "•" kullan. Önce kısa sonuç, sonra gerekçe ve detay, en sonda varsa öneri.\n• Binlik ayracı olarak nokta kullan (1.234.567), ondalık için virgül.\n• Kullandığın kapsamı (yıl, ürün, bölge, filtreler) cevapta kısaca belirt.\n\n'+
+  'BAĞLAM\n• Bugün: '+new Date().toLocaleDateString('tr-TR')+'\n• Kullanıcı bölge kilidi: '+(currentRegion||'yok (tüm bölgeler)')+'\n• Dashboard\'da seçili filtreler: '+(parts.join(' • ')||'yok')+' (Araçlar bu filtreleri otomatik uygulamaz; kullanıcı "ekrandaki seçim" derse bunları filtre olarak ver.)';
+ }
+ async function askClaude(q,onStatus){
+  const cfg=aiConfig(); if(!cfg.url) throw new Error('AI_NOT_CONFIGURED');
+  const messages=aiHistory.slice(); messages.push({role:'user',content:q});
+  const trace=[];
+  for(let step=0;step<8;step++){
+    if(onStatus) onStatus(step===0?'Claude soruyu inceliyor…':'Claude verileri sorguluyor… (adım '+(step+1)+')');
+    const res=await fetch(cfg.url,{method:'POST',headers:aiHeaders(cfg),body:JSON.stringify({system:aiSystemPrompt(),messages,tools:AI_TOOLS})});
+    let out; try{out=await res.json();}catch(e){throw new Error('Proxy geçersiz yanıt döndürdü (HTTP '+res.status+').');}
+    if(!res.ok||out.type==='error'||out.error) throw new Error((out.error&&(out.error.message||out.error))||('HTTP '+res.status));
+    messages.push({role:'assistant',content:out.content});
+    const calls=(out.content||[]).filter(b=>b.type==='tool_use');
+    if(out.stop_reason==='tool_use'&&calls.length){
+      const results=calls.map(c=>{
+        let r; try{r=runAiTool(c.name,c.input||{});}catch(e){r={hata:String(e&&e.message||e)};}
+        trace.push({ad:c.name,girdi:c.input||{}});
+        let txt=JSON.stringify(r); if(txt.length>60000) txt=txt.slice(0,60000)+'…(kısaltıldı)';
+        return {type:'tool_result',tool_use_id:c.id,content:txt};
+      });
+      messages.push({role:'user',content:results}); continue;
+    }
+    let text=(out.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n').trim();
+    if(out.stop_reason==='max_tokens') text+='\n\n(Yanıt uzunluk sınırında kesildi; sorunuzu daraltarak tekrar sorabilirsiniz.)';
+    if(!text) throw new Error('Claude boş yanıt döndürdü.');
+    aiHistory.push({role:'user',content:q},{role:'assistant',content:text}); aiHistory=aiHistory.slice(-8);
+    return {text,trace};
+  }
+  throw new Error('Claude çok fazla adımda sonuca ulaşamadı; soruyu daha basit sorun.');
+ }
+ function traceText(trace){
+  if(!trace.length) return '';
+  return '\n\n🔎 Hesaplama dayanağı (dashboard verisinden çalıştırılan sorgular):\n'+trace.slice(0,8).map((t,i)=>(i+1)+'. '+t.ad+' '+JSON.stringify(t.girdi).slice(0,240)).join('\n');
+ }
+ function refreshAiStatus(){ status.textContent=aiConfig().url?'Claude analizi etkin • Soru ve özet sonuçlar yapay zekâya gönderilir.':'Yerel analiz etkin • Veriler cihazında kalır.'; }
+ window.refreshAiStatus=refreshAiStatus; refreshAiStatus();
+ function sendQuestion(q){
+  if(!q.trim()) return;
+  addMessage(q,'user'); question.value=''; send.disabled=true;
+  const useAI=!!aiConfig().url;
+  status.textContent=useAI?'Claude soruyu inceliyor…':'Yüklenen veriler taranıyor…';
+  const pending=addMessage(useAI?'Claude soruyu inceliyor ve verileri sorguluyor…':'Dashboard verileri taranıyor ve toplamlar hesaplanıyor…','assistant');
+  (async()=>{
+    let answer='', mode='Yerel', aiErr='', nQ=0;
+    try{
+      if(useAI){
+        try{
+          const r=await askClaude(q,txt=>{status.textContent=txt;const el=pending.firstChild; if(el) el.textContent=txt;});
+          answer=r.text+traceText(r.trace); mode='Claude'; nQ=r.trace.length;
+        }catch(e){ aiErr=e&&e.message?e.message:String(e); }
+      }
+      if(!answer){
+        const _raw=localAnalyze(q);
+        answer=(/^Henüz veri yüklenmemiş/.test(_raw)||/^Sorudaki koşullara göre kayıt bulunamadı/.test(_raw)||/^🧭/.test(_raw))?_raw:contextHeader()+_raw;
+        if(aiErr) answer='⚠ Yapay zekâ bağlantısı kurulamadı ('+aiErr+'). Yerel analiz gösteriliyor:\n\n'+answer;
+      }
+      pending.remove(); addMessage(answer,'assistant',true);
+      history.push({role:'user',content:q},{role:'assistant',content:answer}); history=history.slice(-12);
+      status.textContent=mode==='Claude'?'Claude analizi tamamlandı • '+nQ+' sorgu':'Yerel analiz tamamlandı • Yıllar: '+(lastYearsUsed.join(', ')||'-');
+    }catch(e){
+      pending.remove();
+      addMessage('Veri analizi yapılamadı: '+(e.message||'Bilinmeyen hata')+'\n\nÖnce dashboard verisinin yüklü olduğunu ve filtrelerin doğru seçildiğini kontrol et.','error');
+      status.textContent='Analiz hatası';
+    }finally{ send.disabled=false; question.focus(); }
+  })();
+ }
  form.addEventListener('submit',e=>{e.preventDefault();sendQuestion(question.value)});
  question.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();form.requestSubmit()}});
 })();
