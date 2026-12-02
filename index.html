@@ -848,7 +848,7 @@ async function autoSyncIfNeeded() {
   const content = document.getElementById('dashboardContent');
   const showLoading = !data.length && currentUser !== 'admin';
   if (showLoading) {
-    banner.innerHTML = '<strong>⏳ Veriler Google Sheets\'ten yükleniyor…</strong><br>Lütfen bekleyin.';
+    banner.innerHTML = '<strong>⏳ Veriler Gübretaş Genel Müdürlükten çekliyor…</strong><br>Lütfen bekleyin.';
     banner.classList.remove('hidden'); content.classList.add('hidden');
   }
   await syncFromSheet({ refreshUI: false });
