@@ -317,7 +317,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
     <div>
       <div class="budget-list-title">🇹🇷 Türkiye Tüketim Haritası</div>
       <div class="budget-list-subtitle">
-        Renkler GÜBRETAŞ bölgelerini gösterir. Bir ile tıklayarak tüm tüketim analizini filtreleyebilirsiniz.
+        Renkler 2025 Satış / Tüketim oranını gösterir. Büyütmek için haritaya tıklayın; büyük haritada bir ile tıklayarak tüm tüketim analizini o ile filtreleyebilirsiniz.
       </div>
     </div>
     <button class="btn btn-sm btn-secondary"
@@ -2148,6 +2148,80 @@ function consumptionProvinceKey(value) {
     .replace(/\s+/g, ' ');
 }
 
+
+let consumptionMapOption = null;
+let consumptionModalChart = null;
+
+const CONSUMPTION_RATIO_LEGEND = [
+  { color: '#dc2626', label: '%15\'in altı' },
+  { color: '#facc15', label: '%15 – %25' },
+  { color: '#7dd3fc', label: '%26 – %35' },
+  { color: '#16a34a', label: '%35 üstü' },
+  { color: '#d1d5db', label: 'Veri yok' }
+];
+
+function consumptionLegendHTML() {
+  return '<span style="font-size:12px;font-weight:600;color:#475467;align-self:center;">2025 Satış / Tüketim:</span>' +
+    CONSUMPTION_RATIO_LEGEND.map(x => `
+      <span style="display:flex;align-items:center;gap:6px;font-size:12px;">
+        <span style="width:14px;height:14px;border-radius:3px;background:${x.color};border:1px solid rgba(0,0,0,.12);"></span>
+        ${x.label}
+      </span>`).join('');
+}
+
+function closeConsumptionMapModal() {
+  const m = document.getElementById('consumptionMapModal');
+  if (m) m.remove();
+  if (consumptionModalChart) { consumptionModalChart.dispose(); consumptionModalChart = null; }
+  document.removeEventListener('keydown', consumptionModalEsc);
+}
+function consumptionModalEsc(e) { if (e.key === 'Escape') closeConsumptionMapModal(); }
+
+function openConsumptionMapModal() {
+  if (!consumptionMapOption || document.getElementById('consumptionMapModal')) return;
+
+  const m = document.createElement('div');
+  m.id = 'consumptionMapModal';
+  m.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.65);display:flex;align-items:center;justify-content:center;padding:2vh 2vw;';
+  m.innerHTML = `
+    <div style="background:#fff;border-radius:14px;width:96vw;height:94vh;display:flex;flex-direction:column;padding:14px 18px;box-shadow:0 20px 60px rgba(0,0,0,.35);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div>
+          <div style="font-size:17px;font-weight:700;">🇹🇷 Türkiye Tüketim Haritası</div>
+          <div style="font-size:12px;color:#667085;">Bir ile tıklayınca tüm tüketim analizi o ile filtrelenir. Fare tekerleği ile yakınlaştırıp sürükleyebilirsiniz.</div>
+        </div>
+        <button class="btn btn-sm btn-secondary" id="consumptionModalClose">✕ Kapat</button>
+      </div>
+      <div id="consumptionModalMap" style="flex:1;min-height:0;width:100%;"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:14px;padding-top:8px;">${consumptionLegendHTML()}</div>
+    </div>`;
+  document.body.appendChild(m);
+
+  m.addEventListener('click', e => { if (e.target === m) closeConsumptionMapModal(); });
+  document.getElementById('consumptionModalClose').onclick = closeConsumptionMapModal;
+  document.addEventListener('keydown', consumptionModalEsc);
+
+  const base = consumptionMapOption.series[0];
+  const opt = Object.assign({}, consumptionMapOption, {
+    series: [Object.assign({}, base, {
+      roam: true,
+      label: Object.assign({}, base.label, { fontSize: 11 })
+    })]
+  });
+
+  consumptionModalChart = echarts.init(document.getElementById('consumptionModalMap'));
+  consumptionModalChart.setOption(opt, true);
+
+  consumptionModalChart.on('click', params => {
+    if (params.componentType !== 'series') return;
+    const clicked = String(params.name || '').trim();
+    consumptionSelectedProvince =
+      consumptionProvinceKey(consumptionSelectedProvince) === consumptionProvinceKey(clicked) ? '' : clicked;
+    closeConsumptionMapModal();
+    renderConsumptionPage();
+  });
+}
+
 function clearConsumptionProvince() {
   consumptionSelectedProvince = '';
   renderConsumptionPage();
@@ -2297,18 +2371,12 @@ const mapData = geo.features
       });
     });
 
-    legend.innerHTML = regionOrder.map(region => `
-      <span style="display:flex;align-items:center;gap:6px;font-size:12px;">
-        <span style="width:12px;height:12px;border-radius:3px;
-          background:${CONSUMPTION_REGION_COLORS[region]};"></span>
-        ${region}
-      </span>
-    `).join('');
+    legend.innerHTML = consumptionLegendHTML();
 
     consumptionTurkeyChart =
       echarts.getInstanceByDom(el) || echarts.init(el);
 
-    consumptionTurkeyChart.setOption({
+    consumptionMapOption = {
       tooltip: {
         trigger: 'item',
         formatter: params => {
@@ -2374,23 +2442,14 @@ const mapData = geo.features
           }
         }
       }]
-    }, true);
+    };
+    consumptionTurkeyChart.setOption(consumptionMapOption, true);
 
     consumptionTurkeyChart.off('click');
 
-    consumptionTurkeyChart.on('click', params => {
-      if (params.componentType !== 'series') return;
-
-      const clicked = String(params.name || '').trim();
-
-      consumptionSelectedProvince =
-        consumptionProvinceKey(consumptionSelectedProvince) ===
-        consumptionProvinceKey(clicked)
-          ? ''
-          : clicked;
-
-      renderConsumptionPage();
-    });
+    consumptionTurkeyChart.getZr().off('click');
+    consumptionTurkeyChart.getZr().on('click', () => openConsumptionMapModal());
+    el.style.cursor = 'zoom-in';
 
     consumptionTurkeyChart.resize();
 
@@ -2406,6 +2465,9 @@ const mapData = geo.features
 window.addEventListener('resize', () => {
   if (consumptionTurkeyChart) {
     consumptionTurkeyChart.resize();
+  }
+  if (consumptionModalChart) {
+    consumptionModalChart.resize();
   }
 });
 function renderConsumptionPage(){
