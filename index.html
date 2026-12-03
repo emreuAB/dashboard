@@ -209,6 +209,15 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
 @media(max-width:900px){.budget-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.budget-kpi-grid{grid-template-columns:1fr}.budget-page-head{align-items:flex-start;gap:10px;flex-direction:column}}
 </style>
 <style>.cons-hide{display:none!important}</style>
+
+<style>
+/* Sabit filtre alanı */
+.filters{position:sticky;top:52px;z-index:25;box-shadow:0 4px 12px rgba(16,24,40,.10)}
+@media(max-width:760px){.filters{position:static}}
+#tblCtxMenu{position:fixed;z-index:100000;background:#fff;border:1px solid #d0d5dd;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:4px;min-width:190px;display:none}
+#tblCtxMenu button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 12px;font-size:13px;border-radius:7px;cursor:pointer;color:#1d2939}
+#tblCtxMenu button:hover{background:#f2f4f7}
+</style>
 </head>
 <body>
 <div id="loginView">
@@ -259,7 +268,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
 </div>
 
 <div id="satisView" class="hidden">
-  <div class="topbar"><h1 id="salesTopTitle">📊 Satış Analiz Dashboard</h1><div class="topbar-actions"><span class="user">Satış</span><button class="btn btn-sm" id="pdfExportBtn" onclick="exportDashboardPDF()">📄 PDF olarak indir</button><button id="budgetPageBtn" class="btn btn-sm" onclick="showBudgetRealizationPage()">📋 Bütçe Gerçekleşme</button><button id="livePageBtn" class="btn btn-sm" onclick="showLiveSalesPage()">📅 Anlık Satışlar</button><button id="balancePageBtn" class="btn btn-sm" onclick="showSalesBalancePage()">📊 Satış Bakiye Raporu</button><button id="consumptionPageBtn" class="btn btn-sm" onclick="showConsumptionPage()">🌾 GÜBRETAŞ Tüketim Analizi</button><button class="btn btn-sm btn-secondary" onclick="logout()">Çıkış</button></div></div>
+  <div class="topbar"><h1 id="salesTopTitle">📊 Satış Analiz Dashboard</h1><div class="topbar-actions"><span class="user">Satış</span><button id="livePageBtn" class="btn btn-sm" onclick="showLiveSalesPage()">📅 Anlık Satışlar</button><button id="budgetPageBtn" class="btn btn-sm" onclick="showBudgetRealizationPage()">📋 Bütçe Gerçekleşme</button><button id="balancePageBtn" class="btn btn-sm" onclick="showSalesBalancePage()">📊 Satış Bakiye Raporu</button><button id="consumptionPageBtn" class="btn btn-sm" onclick="showConsumptionPage()">🌾 GÜBRETAŞ Tüketim Analizi</button><button class="btn btn-sm" id="pdfExportBtn" onclick="exportDashboardPDF()">📄 PDF olarak indir</button><button class="btn btn-sm btn-secondary" onclick="logout()">Çıkış</button></div></div>
   <div class="container">
     <div id="noDataBanner" class="no-data-banner hidden"><strong>📭 Henüz veri yüklenmemiş</strong><br>Admin kullanıcısı tarafından veri yüklenmesi gerekmektedir.</div>
     <div id="dashboardContent">
@@ -327,7 +336,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
   </div>
   <div id="consumptionTurkeyMap" style="width:100%;height:540px;"></div>
   <div id="consumptionTurkeyLegend"
-       style="display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;">
+       style="display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:22px;margin-top:12px;">
   </div>
 </div>
         <div class="budget-list-card"><div id="consumptionRegionPage"></div></div>
@@ -2161,10 +2170,10 @@ const CONSUMPTION_RATIO_LEGEND = [
 ];
 
 function consumptionLegendHTML() {
-  return '<span style="font-size:12px;font-weight:600;color:#475467;align-self:center;">2025 Satış / Tüketim:</span>' +
+  return '<span style="font-size:16px;font-weight:700;color:#344054;">2025 Satış / Tüketim:</span>' +
     CONSUMPTION_RATIO_LEGEND.map(x => `
-      <span style="display:flex;align-items:center;gap:6px;font-size:12px;">
-        <span style="width:14px;height:14px;border-radius:3px;background:${x.color};border:1px solid rgba(0,0,0,.12);"></span>
+      <span style="display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;color:#1d2939;">
+        <span style="width:22px;height:22px;border-radius:4px;background:${x.color};border:1px solid rgba(0,0,0,.15);"></span>
         ${x.label}
       </span>`).join('');
 }
@@ -2193,7 +2202,7 @@ function openConsumptionMapModal() {
         <button class="btn btn-sm btn-secondary" id="consumptionModalClose">✕ Kapat</button>
       </div>
       <div id="consumptionModalMap" style="flex:1;min-height:0;width:100%;"></div>
-      <div style="display:flex;flex-wrap:wrap;gap:14px;padding-top:8px;">${consumptionLegendHTML()}</div>
+      <div style="display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:22px;padding-top:10px;">${consumptionLegendHTML()}</div>
     </div>`;
   document.body.appendChild(m);
 
@@ -2209,17 +2218,25 @@ function openConsumptionMapModal() {
     })]
   });
 
-  consumptionModalChart = echarts.init(document.getElementById('consumptionModalMap'));
-  consumptionModalChart.setOption(opt, true);
+  opt.animation = false;
+  opt.series[0].animation = false;
+  const host = document.getElementById('consumptionModalMap');
+  const draw = () => {
+    if (!document.getElementById('consumptionMapModal')) return;
+    consumptionModalChart = echarts.init(host);
+    consumptionModalChart.setOption(opt, true);
+    consumptionModalChart.resize();
+    consumptionModalChart.on('click', params => {
+      if (params.componentType !== 'series') return;
+      const clicked = String(params.name || '').trim();
+      consumptionSelectedProvince =
+        consumptionProvinceKey(consumptionSelectedProvince) === consumptionProvinceKey(clicked) ? '' : clicked;
+      closeConsumptionMapModal();
+      renderConsumptionPage();
+    });
+  };
+  requestAnimationFrame(draw);
 
-  consumptionModalChart.on('click', params => {
-    if (params.componentType !== 'series') return;
-    const clicked = String(params.name || '').trim();
-    consumptionSelectedProvince =
-      consumptionProvinceKey(consumptionSelectedProvince) === consumptionProvinceKey(clicked) ? '' : clicked;
-    closeConsumptionMapModal();
-    renderConsumptionPage();
-  });
 }
 
 function clearConsumptionProvince() {
@@ -2447,8 +2464,7 @@ const mapData = geo.features
 
     consumptionTurkeyChart.off('click');
 
-    consumptionTurkeyChart.getZr().off('click');
-    consumptionTurkeyChart.getZr().on('click', () => openConsumptionMapModal());
+    el.onclick = () => openConsumptionMapModal();
     el.style.cursor = 'zoom-in';
 
     consumptionTurkeyChart.resize();
@@ -3317,5 +3333,96 @@ function exportDashboardPDF(){
 }
 </script>
 
+
+<script>
+/* Tablolarda sağ tık → Excel'e aktar */
+(function(){
+  let menu=null, targetTable=null;
+  function ensureMenu(){
+    if(menu) return menu;
+    menu=document.createElement('div'); menu.id='tblCtxMenu';
+    menu.innerHTML='<button type="button">📥 Excel\'e aktar</button>';
+    document.body.appendChild(menu);
+    menu.firstChild.addEventListener('click',()=>{const t=targetTable;hide();if(t)exportTableToExcel(t);});
+    return menu;
+  }
+  function hide(){ if(menu) menu.style.display='none'; }
+  function trNumber(str){
+    let t=String(str).replace(/\u00a0/g,' ').trim();
+    if(!t) return null;
+    let pct=false;
+    if(/^%\s*[-+]?[\d.,]+$/.test(t)){pct=true;t=t.replace(/^%\s*/,'');}
+    else if(/^[-+]?[\d.,]+\s*%$/.test(t)){pct=true;t=t.replace(/\s*%$/,'');}
+    if(!/^[-+]?(\d{1,3}(\.\d{3})+|\d+)(,\d+)?$/.test(t)) return null;
+    if(/^[-+]?0\d/.test(t)) return null;           // 0123 gibi kodları metin bırak
+    const n=parseFloat(t.replace(/\./g,'').replace(',','.'));
+    if(!Number.isFinite(n)) return null;
+    return pct?{v:n/100,z:'0.0%'}:{v:n,z:null};
+  }
+  function exportTableToExcel(table){
+    if(typeof XLSX==='undefined'){alert('Excel kütüphanesi yüklenemedi.');return;}
+    // 1) Orijinal tablodaki ham değerleri (data-v) hücre adresine göre topla
+    const rawMap={}, occ={};
+    Array.from(table.rows).forEach((tr,ri)=>{
+      let c=0;
+      Array.from(tr.cells).forEach(td=>{
+        while(occ[ri+','+c]) c++;
+        const cs=td.colSpan||1, rs=td.rowSpan||1;
+        rawMap[ri+','+c]=td.getAttribute('data-v');
+        for(let i=0;i<rs;i++)for(let j=0;j<cs;j++) if(i||j) occ[(ri+i)+','+(c+j)]=1;
+        c+=cs;
+      });
+    });
+    // 2) SheetJS data-v / data-t özniteliklerini ham değer sanıp bozuk yazdığı için kopyadan sil
+    const clone=table.cloneNode(true);
+    clone.querySelectorAll('[data-v],[data-t],[data-z]').forEach(e=>{e.removeAttribute('data-v');e.removeAttribute('data-t');e.removeAttribute('data-z');});
+    const ws=XLSX.utils.table_to_sheet(clone,{raw:true});
+    // 3) Görünen metni sayıya çevir; düz sayılarda ham değeri (kuruşlu) koru
+    Object.keys(ws).forEach(k=>{
+      if(k[0]==='!') return;
+      const c=ws[k];
+      if(!c||c.t!=='s') return;
+      const txt=String(c.v).replace(/\u00a0/g,' ').trim();
+      const r=trNumber(txt);
+      if(!r) { c.v=txt; return; }
+      const ad=XLSX.utils.decode_cell(k);
+      const dv=rawMap[ad.r+','+ad.c];
+      const dec=(txt.split(',')[1]||'').replace(/\D+$/,'').length;
+      let v=r.v, z=r.z;
+      if(!r.pct){
+        const n=dv!==null&&dv!==undefined&&dv!==''?Number(dv):NaN;
+        if(Number.isFinite(n)&&Math.abs(n-r.v)<=0.5*Math.pow(10,-dec)+1e-6) v=n;
+        z=dec>0?'#,##0.'+'0'.repeat(dec):'#,##0';
+      } else {
+        z=dec>0?'0.'+'0'.repeat(dec)+'%':'0%';
+      }
+      c.t='n'; c.v=v; c.z=z; delete c.w;
+    });
+    const card=table.closest('.budget-list-card,.chart-card,.live-card,.table-wrap')||document;
+    const tEl=card.querySelector&&card.querySelector('.budget-list-title,.chart-title,.lc-subtitle');
+    const topEl=document.getElementById('salesTopTitle');
+    let title=((tEl&&tEl.textContent)||(topEl&&topEl.textContent)||'Tablo').replace(/[^\p{L}\p{N} _-]+/gu,'').trim()||'Tablo';
+    const d=new Date(), pad=n=>String(n).padStart(2,'0');
+    const stamp=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+    const wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,ws,title.slice(0,31));
+    XLSX.writeFile(wb,`${title.slice(0,60)}_${stamp}.xlsx`);
+  }
+  document.addEventListener('contextmenu',e=>{
+    const t=e.target.closest&&e.target.closest('table');
+    if(!t){hide();return;}
+    e.preventDefault();
+    targetTable=t;
+    const m=ensureMenu(); m.style.display='block';
+    const w=m.offsetWidth,h=m.offsetHeight;
+    m.style.left=Math.min(e.clientX,window.innerWidth-w-8)+'px';
+    m.style.top=Math.min(e.clientY,window.innerHeight-h-8)+'px';
+  });
+  document.addEventListener('click',e=>{if(menu&&!menu.contains(e.target))hide();});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')hide();});
+  window.addEventListener('scroll',hide,true);
+  window.addEventListener('resize',hide);
+})();
+</script>
 </body>
 </html>
