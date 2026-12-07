@@ -281,6 +281,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
         <div class="filter-group"><label>Ürün Adı</label><select id="fUrunAdi" multiple></select><div class="multi-select" data-select="fUrunAdi"></div></div>
         <div class="filter-group"><label>Yönetici</label><select id="fYonetici" multiple></select><div class="multi-select" data-select="fYonetici"></div></div>
         <div class="filter-group"><label>İl</label><select id="fIl" multiple></select><div class="multi-select" data-select="fIl"></div></div>
+        <div class="filter-group"><label>Dönem</label><select id="fDonem" multiple><option value="Q1 (Ocak–Mart)">Q1 (Ocak–Mart)</option><option value="Q2 (Nisan–Haziran)">Q2 (Nisan–Haziran)</option><option value="Q3 (Temmuz–Eylül)">Q3 (Temmuz–Eylül)</option><option value="Q4 (Ekim–Aralık)">Q4 (Ekim–Aralık)</option></select><div class="multi-select" data-select="fDonem"></div></div>
         <div class="filter-group"><label>Ay</label><select id="fAy" multiple></select><div class="multi-select" data-select="fAy"></div></div>
         <div class="filter-group"><label>TKK Bölge</label><select id="fTKK" multiple></select><div class="multi-select" data-select="fTKK"></div></div>
 <div class="filter-group"><label>Cari Hesap Adı</label><select id="fCari" multiple></select><div class="multi-select" data-select="fCari"></div></div>
@@ -921,7 +922,7 @@ async function autoSyncIfNeeded() {
   const content = document.getElementById('dashboardContent');
   const showLoading = !data.length && currentUser !== 'admin';
   if (showLoading) {
-    banner.innerHTML = '<strong>⏳ Veriler Google Sheets\'ten yükleniyor…</strong><br>Lütfen bekleyin.';
+    banner.innerHTML = '<strong>⏳ Veriler Gübretaş Genel Müdürlükten\'ten getiriliyor…</strong><br>Lütfen bekleyin.';
     banner.classList.remove('hidden'); content.classList.add('hidden');
   }
   await syncFromSheet({ refreshUI: false });
@@ -1086,7 +1087,7 @@ function syncComparisonYearsFromFilter(shouldRender=true){
 function syncYearsToFilter(){ syncComparisonYearsFromFilter(true); }
 
 function resetFilters() {
-  ['fYil','fBolge','fUrun','fUrunGrubu','fUrunAdi','fIl','fAy','fYonetici','fTKK','fCari','fDagitimKanali','fKooperatif'].forEach(id => {
+  ['fYil','fBolge','fUrun','fUrunGrubu','fUrunAdi','fIl','fDonem','fAy','fYonetici','fTKK','fCari','fDagitimKanali','fKooperatif'].forEach(id => {
     const sel=document.getElementById(id);
     if(sel) Array.from(sel.options).forEach(o => o.selected = false);
   });
@@ -1124,7 +1125,20 @@ const FILTER_FIELDS=[['fBolge','Bölge'],['fUrunGrubu','Ürün Grubu'],['fUrun',
 const AY_NORM_MAP={'OCAK':'OCAK','1':'OCAK','01':'OCAK','ŞUBAT':'ŞUBAT','SUBAT':'ŞUBAT','2':'ŞUBAT','02':'ŞUBAT','MART':'MART','3':'MART','03':'MART','NİSAN':'NİSAN','NISAN':'NİSAN','4':'NİSAN','04':'NİSAN','MAYIS':'MAYIS','5':'MAYIS','05':'MAYIS','HAZİRAN':'HAZİRAN','HAZIRAN':'HAZİRAN','6':'HAZİRAN','06':'HAZİRAN','TEMMUZ':'TEMMUZ','7':'TEMMUZ','07':'TEMMUZ','AĞUSTOS':'AĞUSTOS','AGUSTOS':'AĞUSTOS','8':'AĞUSTOS','08':'AĞUSTOS','EYLÜL':'EYLÜL','EYLUL':'EYLÜL','9':'EYLÜL','09':'EYLÜL','EKİM':'EKİM','EKIM':'EKİM','10':'EKİM','KASIM':'KASIM','11':'KASIM','ARALIK':'ARALIK','12':'ARALIK'};
 function normAy(v){const t=String(v??'').trim();const u=t.toLocaleUpperCase('tr-TR');return AY_NORM_MAP[u]||AY_NORM_MAP[t]||u;}
 /* Yıl hariç TÜM filtreleri (bölge kilidi dahil) uygulayan tek eşleştirici. */
+const QUARTER_MONTHS={Q1:['OCAK','ŞUBAT','MART'],Q2:['NİSAN','MAYIS','HAZİRAN'],Q3:['TEMMUZ','AĞUSTOS','EYLÜL'],Q4:['EKİM','KASIM','ARALIK']};
+/* Seçili dönem(ler)in ay kümesi; dönem seçili değilse null (= filtre yok). */
+function selectedQuarterMonths(){
+  const el=document.getElementById('fDonem'); if(!el) return null;
+  const q=Array.from(el.selectedOptions).map(o=>String(o.value).slice(0,2));
+  if(!q.length) return null;
+  return new Set(q.flatMap(k=>QUARTER_MONTHS[k]||[]));
+}
+function quarterOK(r){
+  const qm=selectedQuarterMonths();
+  return !qm||qm.has(normAy(r['Ay']));
+}
 function buildRowMatcher(only){
+  const qm=(!only||only.includes('fDonem'))?selectedQuarterMonths():null;
   const fields=only?FILTER_FIELDS.filter(([id])=>only.includes(id)):FILTER_FIELDS;
   const sel={};
   fields.forEach(([id,k])=>{
@@ -1136,6 +1150,7 @@ function buildRowMatcher(only){
   const region=currentRegion?String(currentRegion).trim():null;
   return r=>{
     if(region && String(r['Bölge']??'').trim()!==region) return false;
+    if(qm && !qm.has(normAy(r['Ay']))) return false;
     for(const [,k] of fields){
       const s=sel[k]; if(!s) continue;
       let x=String(r[k]??'').trim(); if(k==='Ay') x=normAy(x);
@@ -1642,6 +1657,7 @@ function drawYoneticiKarsilastirma(){
       (urun.length === 0 || urun.includes(String(r['Ürün'] ?? '').trim())) &&
       (il.length === 0 || il.includes(String(r['İl'] ?? '').trim())) &&
       (ay.length === 0 || ay.includes(String(r['Ay'] ?? '').trim())) &&
+      quarterOK(r) &&
       (yonetici.length === 0 || yonetici.includes(String(r['Yönetici'] ?? '').trim())) &&
       (tkk.length === 0 || tkk.includes(String(r['TKK Bölge'] ?? '').trim()));
   });
@@ -1772,6 +1788,7 @@ function drawUrunAdiKarsilastirma(){
       (urun.length===0||urun.includes(String(r['Ürün']??'').trim())) &&
       (il.length===0||il.includes(String(r['İl']??'').trim())) &&
       (ay.length===0||ay.includes(String(r['Ay']??'').trim())) &&
+      quarterOK(r) &&
       (yonetici.length===0||yonetici.includes(String(r['Yönetici']??'').trim())) &&
       (tkk.length===0||tkk.includes(String(r['TKK Bölge']??'').trim()));
   });
@@ -2087,8 +2104,8 @@ function showBudgetRealizationPage(){
 }
 
 /* ===== PAZARLAMA TÜKETİM MİKTARI ===== */
-const CONS_FILTER_IDS=['fYil','fBolge','fUrun','fIl','fTKK','fKooperatif'];
-/* Tüketim ekranında yalnızca Yıl, Bölge, Ürün, İl, TKK Bölge, Kooperatif Adı filtreleri görünür ve uygulanır. */
+const CONS_FILTER_IDS=['fYil','fBolge','fUrun','fIl','fDonem','fTKK','fKooperatif'];
+/* Tüketim ekranında yalnızca Yıl, Bölge, Ürün, İl, Dönem, TKK Bölge, Kooperatif Adı filtreleri görünür ve uygulanır. */
 function setConsumptionFilterMode(on){
   FILTER_FIELDS.map(f=>f[0]).concat(['fYil']).forEach(id=>{
     if(CONS_FILTER_IDS.includes(id)) return;
@@ -2568,7 +2585,7 @@ function showDashboardPage(){
 
 /* ===== ANLIK SATIŞLAR (TAKVİM) ===== */
 const LIVE_FILTER_IDS=['fBolge','fUrunGrubu','fUrun','fUrunAdi','fIl','fYonetici','fTKK','fCari','fDagitimKanali','fKooperatif'];
-const LIVE_HIDE_IDS=['fYil','fAy'];
+const LIVE_HIDE_IDS=['fYil','fDonem','fAy'];
 const LIVE_MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
 const LIVE_DOW=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
 const LIVE_DAYNAMES=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
