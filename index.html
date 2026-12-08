@@ -309,6 +309,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
         <div class="budget-list-card"><div id="budgetProductPage"></div></div>
         <div class="budget-list-card"><div id="budgetManagerPage"></div></div>
         <div class="budget-list-card"><div id="budgetIlPage"></div></div>
+        <div class="budget-list-card hidden" id="budgetCariCard"><div id="budgetCariPage"></div></div>
       </div>
 
       <div id="balancePageContent" class="hidden">
@@ -1184,9 +1185,22 @@ function getFiltered() {
   return data.filter(r => (yillar.length === 0 || yillar.includes(String(r['Yıl']))) && match(r));
 }
 
+/* TKK Bölge seçildiyse Cari Hesap Adı listesi yalnızca o TKK bölgelerindeki carileri gösterir. */
+function updateCariOptions(){
+  const sel=document.getElementById('fCari'); if(!sel) return;
+  const tkk=getSelectedValues('fTKK').map(v=>String(v).trim());
+  const rows=tkk.length?data.filter(r=>tkk.includes(String(r['TKK Bölge']??'').trim())):data;
+  const vals=[...new Set(rows.map(r=>r['Cari Hesap Adı']).filter(Boolean))].sort();
+  const old=getSelectedValues('fCari');
+  sel.innerHTML=vals.map(v=>'<option value="'+String(v).replace(/"/g,'&quot;')+'">'+v+'</option>').join('');
+  Array.from(sel.options).forEach(o=>{ if(old.includes(o.value)) o.selected=true; });
+  refreshMultiSelect('fCari');
+}
+
 function renderDashboard() {
   syncComparisonYearsFromFilter(false);
   updateProductOptions();
+  updateCariOptions();
   const filtered=getFiltered();
   const yilFiltre=getSelectedValues('fYil');
   renderKpis(yilFiltre);
@@ -2107,6 +2121,18 @@ function renderBudgetRealizationPage(){
   budgetTable('budgetProductPage','Ürün Adları','Ürün Adı',rows,years);
   budgetTable('budgetManagerPage','Satış Yöneticileri','Yönetici',rows,years);
   budgetTable('budgetIlPage','İller','İl',rows,years);
+  /* TKK Bölge seçiliyse: o bölgelerin Cari Hesap Adı'na göre satışları (İller tablosunun altında) */
+  const tkkSel=getSelectedValues('fTKK').map(x=>String(x).trim()).filter(Boolean);
+  const cariCard=document.getElementById('budgetCariCard');
+  if(tkkSel.length){
+    cariCard.classList.remove('hidden');
+    budgetTable('budgetCariPage','Cari Hesap Adı','Cari Hesap Adı',rows,years);
+    const sub=cariCard.querySelector('.budget-list-subtitle');
+    if(sub) sub.textContent='TKK Bölge: '+tkkSel.join(', ')+' • Seçilen tüm yıllar gösterilir; satış farkı son iki yıl arasında hesaplanır';
+  } else {
+    cariCard.classList.add('hidden');
+    document.getElementById('budgetCariPage').innerHTML='';
+  }
 }
 let currentSalesBalanceExport=[];
 function salesBalanceFilteredRows(){
