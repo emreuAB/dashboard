@@ -216,13 +216,38 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
 @media(max-width:760px){.filters{position:static}}
 .filters .filter-group{position:relative}
 .filters .product-hint{position:absolute;left:2px;top:100%;margin:1px 0 0;line-height:1;white-space:nowrap;pointer-events:none}
-.filters.live-red .product-hint{color:#fff}
-.filters.live-red{background:#dc2626}
-.filters.live-red .filter-group > label{color:#fff}
-.filters.live-red .multi-select-menu,.filters.live-red .multi-select-menu *{color:#101828}
+.filters .product-hint{color:#fff}
+.filters{background:#dc2626}
+.filters .filter-group > label{color:#fff}
+.filters .multi-select-menu,.filters .multi-select-menu *{color:#101828}
 #tblCtxMenu{position:fixed;z-index:100000;background:#fff;border:1px solid #d0d5dd;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:4px;min-width:190px;display:none}
 #tblCtxMenu button{display:block;width:100%;text-align:left;border:0;background:none;padding:9px 12px;font-size:13px;border-radius:7px;cursor:pointer;color:#1d2939}
 #tblCtxMenu button:hover{background:#f2f4f7}
+</style>
+<style>
+.filters.tkk-hide{display:none!important}
+.tkk-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:4px 0 12px}
+.tkk-controls label{font-size:12px;font-weight:700;color:#475467}
+.tkk-controls select{min-width:220px;padding:8px 10px;border:1px solid #d0d5dd;border-radius:8px;background:#fff;font-size:13px}
+.tkk-status{font-size:12px;color:#667085}
+.tkk-error{background:#fef3f2;border:1px solid #fecdca;color:#b42318;border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.5;white-space:pre-wrap}
+.tkk-wrap{overflow:auto;background:#fff;border:1px solid #cfd6df;border-radius:10px}
+.tkk-sevk-table{border-collapse:collapse;width:100%;font-family:Calibri,Arial,sans-serif;font-size:13px;color:#000}
+.tkk-sevk-table td,.tkk-sevk-table th{border:1px solid #a6a6a6;padding:7px 8px;text-align:center;white-space:nowrap}
+.tkk-sevk-table th.tkk-title{font-size:20px;font-weight:800;background:#fff;padding:16px 10px;white-space:normal}
+.tkk-sevk-table th.h{background:#FCE4D6;font-weight:800;white-space:normal;min-width:60px;line-height:1.25}
+.tkk-sevk-table td.first{background:#BDD7EE;font-weight:800;text-align:left;min-width:150px}
+.tkk-sevk-table td.tot{background:#E2EFDA;font-weight:800}
+.tkk-sevk-table tr.gt td{background:#F8CBAD;color:#c00000;font-weight:800}
+.tkk-sevk-table tr.oran td{background:#DDEBF7;font-weight:800;font-size:14px}
+.tkk-compare{margin-top:22px;display:grid;gap:22px}
+.tkk-compare-title{font-weight:800;text-align:center;background:#DDEBF7;padding:12px;border:1px solid #a6a6a6;font-size:16px}
+.tkk-compare-table{border-collapse:collapse;width:100%;font-family:Calibri,Arial,sans-serif;font-size:13px;color:#000}
+.tkk-compare-table td,.tkk-compare-table th{border:1px solid #a6a6a6;padding:6px 8px;text-align:center;white-space:nowrap}
+.tkk-compare-table th{background:#DDEBF7;font-weight:800;white-space:normal;line-height:1.25}
+.tkk-compare-table td:first-child{font-weight:700;text-align:left}
+.tkk-compare-table tr.total td{background:#DDEBF7;font-weight:800}
+.tkk-compare-table td.negative{background:#F4CCCC;color:#C00000;font-weight:800}
 </style>
 </head>
 <body>
@@ -274,7 +299,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
 </div>
 
 <div id="satisView" class="hidden">
-  <div class="topbar"><h1 id="salesTopTitle">📊 Satış Analiz Dashboard</h1><div class="topbar-actions"><span class="user">Satış</span><button id="livePageBtn" class="btn btn-sm" onclick="showLiveSalesPage()">📅 Anlık Satışlar</button><button id="budgetPageBtn" class="btn btn-sm" onclick="showBudgetRealizationPage()">📋 Bütçe Gerçekleşme</button><button id="balancePageBtn" class="btn btn-sm" onclick="showSalesBalancePage()">📊 Satış Bakiye Raporu</button><button id="consumptionPageBtn" class="btn btn-sm" onclick="showConsumptionPage()">🌾 GÜBRETAŞ Tüketim Analizi</button><button class="btn btn-sm" id="pdfExportBtn" onclick="exportDashboardPDF()">📄 PDF olarak indir</button><button class="btn btn-sm btn-secondary" onclick="logout()">Çıkış</button></div></div>
+  <div class="topbar"><h1 id="salesTopTitle">📊 Satış Analiz Dashboard</h1><div class="topbar-actions"><span class="user">Satış</span><button id="livePageBtn" class="btn btn-sm" onclick="showLiveSalesPage()">📅 Anlık Satışlar</button><button id="budgetPageBtn" class="btn btn-sm" onclick="showBudgetRealizationPage()">📋 Bütçe Gerçekleşme</button><button id="balancePageBtn" class="btn btn-sm" onclick="showSalesBalancePage()">📊 Satış Bakiye Raporu</button><button id="consumptionPageBtn" class="btn btn-sm" onclick="showConsumptionPage()">🌾 GÜBRETAŞ Tüketim Analizi</button><button id="tkkPageBtn" class="btn btn-sm" onclick="showTkkSevkPage()">📦 TKK Sipariş Sevk Bakiye</button><button class="btn btn-sm" id="pdfExportBtn" onclick="exportDashboardPDF()">📄 PDF olarak indir</button><button class="btn btn-sm btn-secondary" onclick="logout()">Çıkış</button></div></div>
   <div class="container">
     <div id="noDataBanner" class="no-data-banner hidden"><strong>📭 Henüz veri yüklenmemiş</strong><br>Admin kullanıcısı tarafından veri yüklenmesi gerekmektedir.</div>
     <div id="dashboardContent">
@@ -311,6 +336,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
         <div class="budget-list-card"><div id="budgetIlPage"></div></div>
         <div class="budget-list-card hidden" id="budgetCariCard"><div id="budgetCariPage"></div></div>
       </div>
+
+      <div id="tkkPageContent" class="hidden"></div>
 
       <div id="balancePageContent" class="hidden">
         <div class="budget-page-head">
@@ -534,6 +561,9 @@ async function doLogin() {
     document.getElementById('adminView').classList.add('hidden');
     const titleEl = document.getElementById('salesTopTitle');
     if (titleEl) titleEl.textContent = currentRegion ? '📊 Satış Analiz Dashboard — ' + currentRegion : '📊 Satış Analiz Dashboard';
+    // TKK Sipariş Sevk Bakiye alanı yalnızca Genel Satış kullanıcısına açıktır.
+    const tkkNavButton = document.getElementById('tkkPageBtn');
+    if (tkkNavButton) tkkNavButton.classList.toggle('hidden', u !== 'satis');
     await loadData();
     await autoSyncIfNeeded();
     console.log('Satış girişi - Veri sayısı:', data.length);
@@ -743,6 +773,7 @@ async function fetchSheetWorkbookSheet(url) {
         updateUploadProgress(10, 'Excel verisi çözümleniyor...');
         await new Promise(r => setTimeout(r, 0));
         const wb = XLSX.read(buf, { type: 'array', dense: true });
+        try { if (typeof captureTkkSevkFromWorkbook === 'function') captureTkkSevkFromWorkbook(wb); } catch (e) { console.warn('Sayfa2 okunamadı', e); }
         const name = wb.SheetNames.find(n => sheetHasHeaders(wb.Sheets[n]));
         if (!name) throw new Error('Beklenen başlıkları içeren sayfa bulunamadı');
         return { sheet: wb.Sheets[name], source: 'xlsx' };
@@ -911,6 +942,7 @@ async function syncFromFile(file) {
     let wb;
     if (/\.csv$/i.test(file.name)) wb = XLSX.read(await file.text(), { type: 'string', raw: true, dense: true });
     else wb = XLSX.read(await file.arrayBuffer(), { type: 'array', dense: true });
+    try { if (typeof captureTkkSevkFromWorkbook === 'function') captureTkkSevkFromWorkbook(wb); } catch (e) {}
     const name = wb.SheetNames.find(n => sheetHasHeaders(wb.Sheets[n]));
     if (!name) throw new Error('Beklenen başlıkları içeren sayfa bulunamadı.');
     await syncFromSheet({ refreshUI: true, fileFetched: { sheet: wb.Sheets[name], source: /\.csv$/i.test(file.name) ? 'csv' : 'xlsx' } });
@@ -2121,14 +2153,16 @@ function renderBudgetRealizationPage(){
   budgetTable('budgetProductPage','Ürün Adları','Ürün Adı',rows,years);
   budgetTable('budgetManagerPage','Satış Yöneticileri','Yönetici',rows,years);
   budgetTable('budgetIlPage','İller','İl',rows,years);
-  /* TKK Bölge seçiliyse: o bölgelerin Cari Hesap Adı'na göre satışları (İller tablosunun altında) */
+  /* TKK Bölge ve/veya Dağıtım Kanalı seçiliyse: Cari Hesap Adı'na göre satışlar (İller tablosunun altında) */
   const tkkSel=getSelectedValues('fTKK').map(x=>String(x).trim()).filter(Boolean);
+  const dkSel=getSelectedValues('fDagitimKanali').map(x=>String(x).trim()).filter(Boolean);
   const cariCard=document.getElementById('budgetCariCard');
-  if(tkkSel.length){
+  if(tkkSel.length||dkSel.length){
     cariCard.classList.remove('hidden');
     budgetTable('budgetCariPage','Cari Hesap Adı','Cari Hesap Adı',rows,years);
     const sub=cariCard.querySelector('.budget-list-subtitle');
-    if(sub) sub.textContent='TKK Bölge: '+tkkSel.join(', ')+' • Seçilen tüm yıllar gösterilir; satış farkı son iki yıl arasında hesaplanır';
+    const parts=[]; if(tkkSel.length) parts.push('TKK Bölge: '+tkkSel.join(', ')); if(dkSel.length) parts.push('Dağıtım Kanalı: '+dkSel.join(', '));
+    if(sub) sub.textContent=parts.join(' • ')+' • Seçilen tüm yıllar gösterilir; satış farkı son iki yıl arasında hesaplanır';
   } else {
     cariCard.classList.add('hidden');
     document.getElementById('budgetCariPage').innerHTML='';
@@ -3551,6 +3585,305 @@ function exportDashboardPDF(){
   window.addEventListener('scroll',hide,true);
   window.addEventListener('resize',hide);
 })();
+</script>
+
+<script>
+/* ===== TKK SİPARİŞ SEVK BAKİYE (Google Sheets → "Sayfa2") ===== */
+const TKK_MONTHS=['Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+const TKK_STORE_KEY='gubretas_tkk_sevk_v1';
+let tkkSevkRows=[], tkkSevkAt=null, tkkSevkBusy=false, tkkSevkError='';
+(function(){ try{ const o=JSON.parse(localStorage.getItem(TKK_STORE_KEY)||'null'); if(o&&Array.isArray(o.rows)){ tkkSevkRows=o.rows; tkkSevkAt=o.at||null; } }catch(e){} })();
+
+const _tkkNorm=h=>String(h??'').replace(/\s+/g,' ').trim().toLocaleLowerCase('tr');
+function tkkNum(v){
+  if(typeof v==='number') return Number.isFinite(v)?v:0;
+  let t=String(v??'').replace(/\u00a0/g,' ').trim();
+  if(!t||/^[-–—]+$/.test(t)) return 0;
+  t=t.replace(/\s+/g,'');
+  if(/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)||/^-?\d+,\d+$/.test(t)) return parseFloat(t.replace(/\./g,'').replace(',','.'))||0;
+  const n=parseFloat(t.replace(/,/g,'')); return Number.isFinite(n)?n:0;
+}
+function parseTkkSevkAOA(aoa){
+  const hi=aoa.findIndex(r=>r.some(c=>_tkkNorm(c)==='stok cinsi'));
+  if(hi<0) throw new Error("Sayfa2'de 'Stok Cinsi' başlığı bulunamadı");
+  const hdr=aoa[hi].map(_tkkNorm);
+  const ix=n=>hdr.indexOf(_tkkNorm(n));
+  const iB=ix('TKK Bölge Birliği'), iS=ix('Stok Cinsi');
+  const mi=TKK_MONTHS.map(m=>({s:ix(m+' Sipariş'),v:ix(m+' Sevk'),b:ix(m+' Bakiye')}));
+  if(mi.every(c=>c.s<0&&c.v<0&&c.b<0)) throw new Error("Sayfa2 başlıkları beklenenle eşleşmedi (örn. 'Temmuz Sipariş', 'Temmuz Sevk', 'Temmuz Bakiye')");
+  const iTs=ix('Sipariş Toplam'), iTv=ix('Sevk Toplam'), iTb=ix('Bakiye Toplam');
+  const val=(row,i)=>i>=0?tkkNum(row[i]):0;
+  const has=(row,i)=>i>=0&&row[i]!==''&&row[i]!==undefined&&row[i]!==null;
+  const rows=[];
+  for(let r=hi+1;r<aoa.length;r++){
+    const row=aoa[r]; if(!row) continue;
+    const stok=String(row[iS]??'').trim();
+    const birlik=iB>=0?String(row[iB]??'').trim():'';
+    if(!stok||/^(genel\s*)?toplam$/i.test(stok)||/^(genel\s*)?toplam$/i.test(birlik)) continue;
+    const m=mi.map(c=>({s:val(row,c.s),v:val(row,c.v),b:val(row,c.b)}));
+    rows.push({
+      birlik, stok, m,
+      ts:has(row,iTs)?val(row,iTs):m.reduce((a,x)=>a+x.s,0),
+      tv:has(row,iTv)?val(row,iTv):m.reduce((a,x)=>a+x.v,0),
+      tb:has(row,iTb)?val(row,iTb):m.reduce((a,x)=>a+x.b,0)
+    });
+  }
+  return rows;
+}
+function storeTkkSevk(rows){
+  tkkSevkRows=rows; tkkSevkAt=Date.now(); tkkSevkError='';
+  try{ localStorage.setItem(TKK_STORE_KEY,JSON.stringify({at:tkkSevkAt,rows})); }catch(e){}
+}
+/* Ana veri çekilirken indirilen xlsx içinde Sayfa2 varsa aynı anda alınır */
+function captureTkkSevkFromWorkbook(wb){
+  let name=wb.SheetNames.find(n=>/^sayfa\s*2$/i.test(String(n).trim()));
+  if(!name){
+    name=wb.SheetNames.find(n=>{
+      try{
+        const sh=wb.Sheets[n]; if(!sh) return false;
+        const top=XLSX.utils.sheet_to_json(sh,{header:1,raw:true,defval:'',range:{s:{r:0,c:0},e:{r:6,c:40}}});
+        return top.some(r=>r.some(c=>_tkkNorm(c)==='stok cinsi'));
+      }catch(e){return false;}
+    });
+  }
+  if(!name) return false;
+  const aoa=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,raw:true,defval:''});
+  storeTkkSevk(parseTkkSevkAOA(aoa));
+  return true;
+}
+async function uploadTkkSevkFile(file){
+  if(!file) return;
+  try{
+    let wb;
+    if(/\.csv$/i.test(file.name)) wb=XLSX.read((await file.text()).replace(/^\uFEFF/,''),{type:'string',raw:true});
+    else wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
+    if(!captureTkkSevkFromWorkbook(wb)) throw new Error("Dosyada 'Stok Cinsi' başlıklı Sayfa2 verisi bulunamadı.");
+    tkkSevkError='';
+  }catch(e){ tkkSevkError='Dosya okunamadı: '+((e&&e.message)?e.message:e); }
+  renderTkkSevkPage();
+}
+const TKK_GID_KEY='gubretas_tkk_gid';
+const TKK_GID_DEFAULT='851658111'; /* Sayfa2 sekmesinin gid numarası */
+function getTkkGid(){ try{ return localStorage.getItem(TKK_GID_KEY)||TKK_GID_DEFAULT; }catch(e){ return TKK_GID_DEFAULT; } }
+function parseTkkGidInput(v){ const t=String(v||'').trim(); const m=t.match(/gid=(\d+)/)||t.match(/^(\d+)$/); return m?m[1]:''; }
+async function tkkTryCsv(u,label,attempts){
+  try{
+    const res=await fetchWithTimeout(u,60000);
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const text=(await res.text()).replace(/^\uFEFF/,'');
+    if(/^\s*<(!doctype|html)/i.test(text)) throw new Error('giriş/hata sayfası döndü (sekme yok ya da tablo herkese açık değil)');
+    if(!text.trim()) throw new Error('boş yanıt');
+    const wb=XLSX.read(text,{type:'string',raw:true});
+    return parseTkkSevkAOA(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''}));
+  }catch(e){ attempts.push(label+': '+(e&&e.message?e.message:e)); return null; }
+}
+const TKK_SHEET_URL_KEY='gubretas_tkk_sheet_url';
+const TKK_SHEET_URL_DEFAULT='https://docs.google.com/spreadsheets/d/1t_SQXnZzJknCXTkuYF4mqCd_WNDzJfi3mlTHQsiM_W0/edit?gid=851658111#gid=851658111';
+function getTkkSheetUrl(){
+  let v=''; try{ v=localStorage.getItem(TKK_SHEET_URL_KEY)||''; }catch(e){}
+  return v||TKK_SHEET_URL_DEFAULT;
+}
+function tkkSheetFromText(text,label){
+  text=String(text||'').replace(/^\uFEFF/,'');
+  if(/^\s*<(!doctype|html)/i.test(text)) throw new Error('giriş/hata sayfası döndü (tablo herkese açık değil ya da bağlantı yanlış)');
+  if(!text.trim()) throw new Error('boş yanıt');
+  const wb=XLSX.read(text,{type:'string',raw:true});
+  return parseTkkSevkAOA(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''}));
+}
+async function fetchTkkSevkSheet(){
+  const url=getTkkSheetUrl();
+  const gid=(url.match(/[#&?]gid=(\d+)/)||[])[1]||'';
+  const pub=(url.match(/\/d\/e\/([a-zA-Z0-9-_]+)/)||[])[1];
+  const id=pub?'':(url.match(/\/d\/([a-zA-Z0-9-_]+)/)||[])[1];
+  if(!pub&&!id) throw new Error('Geçerli bir Google Sheets bağlantısı girin.');
+  const g=gid?'&gid='+gid:'';
+  const cands=[];
+  if(pub){
+    cands.push(['Yayın CSV','https://docs.google.com/spreadsheets/d/e/'+pub+'/pub?output=csv&single=true'+g]);
+  } else {
+    const base='https://docs.google.com/spreadsheets/d/'+id;
+    if(gid){
+      cands.push(['CSV dışa aktarma (gid)',base+'/export?format=csv'+g]);
+      cands.push(['CSV gviz (gid)',base+'/gviz/tq?tqx=out:csv'+g]);
+    }
+    cands.push(['CSV gviz (Sayfa2 adı)',base+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent('Sayfa2')]);
+  }
+  const attempts=[];
+  for(const [label,u] of cands){
+    try{
+      const res=await fetchWithTimeout(u,60000);
+      if(!res.ok) throw new Error('HTTP '+res.status);
+      return tkkSheetFromText(await res.text());
+    }catch(e){ attempts.push(label+': '+(e&&e.message?e.message:e)); }
+  }
+  if(id){
+    try{
+      const res=await fetchWithTimeout('https://docs.google.com/spreadsheets/d/'+id+'/export?format=xlsx',180000);
+      if(!res.ok) throw new Error('HTTP '+res.status);
+      const wb=XLSX.read(await res.arrayBuffer(),{type:'array'});
+      const name=wb.SheetNames.find(n=>/^sayfa\s*2$/i.test(String(n).trim()));
+      if(!name) throw new Error('"Sayfa2" adlı sekme bulunamadı');
+      return parseTkkSevkAOA(XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,raw:true,defval:''}));
+    }catch(e){ attempts.push('xlsx: '+(e&&e.message?e.message:e)); }
+  }
+  let diag=''; try{ diag=await sheetDiagnostics(); }catch(e){}
+  throw new Error('Sayfa2 verisi alınamadı.\n'+attempts.join('\n')+(diag?'\n\nTeşhis: '+diag:'')+'\n\nÇözüm: aşağıdaki "📂 Dosyadan yükle" ile Sayfa2\'yi Google Sheets\'ten Dosya → İndir → CSV (veya Excel) olarak indirip seçebilirsiniz.');
+}
+/* Yedek yol: Sayfa2'yi indirilmiş .csv / .xlsx dosyasından oku */
+async function loadTkkSevkFile(file){
+  if(!file) return;
+  try{
+    let rows;
+    if(/\.csv$/i.test(file.name)){ rows=tkkSheetFromText(await file.text()); }
+    else{
+      const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
+      const name=wb.SheetNames.find(n=>/^sayfa\s*2$/i.test(String(n).trim()))||wb.SheetNames.find(n=>{ try{ parseTkkSevkAOA(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''})); return true; }catch(e){ return false; } });
+      if(!name) throw new Error('Dosyada Sayfa2 verisi bulunamadı');
+      rows=parseTkkSevkAOA(XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,raw:true,defval:''}));
+    }
+    storeTkkSevk(rows);
+  }catch(e){ tkkSevkError=(e&&e.message)?e.message:String(e); }
+  renderTkkSevkPage();
+}
+
+const TKK_AY_UPPER=['OCAK','ŞUBAT','MART','NİSAN','MAYIS','HAZİRAN','TEMMUZ','AĞUSTOS','EYLÜL','EKİM','KASIM','ARALIK'];
+const tkkEsc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function tkkFmt(n){ const r=Math.round(n); return (r<0?'-':'')+String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g,'.'); }
+function tkkFmtTot(n){ return Math.round(n)===0?'-':tkkFmt(n); }
+function tkkPct(v,s){ return s?(v/s*100).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%':'-'; }
+
+/* Sonbahar talep karşılaştırması: orijinal miktarlar sabit, güncel miktarlar Sayfa2 Sipariş Toplam alanından gelir. */
+const TKK_AUTUMN_PRODUCTS=[
+ ['ÇOTANAK 18.14.14',643],['13.18.15',345],['POTASYUM SÜLFAT GR.',668],['AS GR',6977],['N33',4415],['CAN',8345],['13.18.15 BOR',677],['GREENFEST',0],['13.24.12.ZN',7467],['15.15.15 S',5451],['13.25.5.ZN',25515],['15.15.15',6378],['ÜRE GR.',76813],['20.20.0 ZN',80761],['AS21',13124],['15.15.15 ZN',16389],['TSP',5736],['DAP',129409],['MAP',140],['20.20.0',200934],['15.25.10.ZN',0],['FULLGREEN',0],['AN33',0]
+];
+const TKK_AUTUMN_REGIONS=[
+ ['İzmir Bölge',17362],['Denizli Bölge',26732],['Konya Bölge',36743],['Ankara Bölge',67707],['Şanlıurfa Bölge',35992],['Erzurum Bölge',7301],['Antalya Bölge',20534],['Samsun Bölge',18071],['Sivas Bölge',31079],['Gaziantep Bölge',19017],['Kayseri Bölge',64505],['Sakarya Bölge',15037],['Balıkesir Bölge',28029],['Kütahya Bölge',53166],['Malatya Bölge',34360],['Tekirdağ Bölge',69516],['Mersin Bölge',39305],['Trabzon Bölge',5731]
+];
+function tkkCompareKey(v){return String(v??'').trim().toLocaleLowerCase('tr').replace(/\s+/g,' ');}
+function tkkCompareRow(label,original,current){
+ const diff=current-original, pct=original?diff/original*100:null;
+ return `<tr><td>${tkkEsc(label)}</td><td>${tkkFmt(original)}</td><td>${tkkFmt(current)}</td><td class="${diff<0?'negative':''}">${tkkFmt(diff)}</td><td class="${diff<0?'negative':''}">${pct===null?(current?'—':'0%'):Math.round(pct).toLocaleString('tr-TR')+'%'}</td></tr>`;
+}
+function renderTkkAutumnComparison(){
+ const productTotals=new Map(),regionTotals=new Map();
+ tkkSevkRows.forEach(r=>{
+  const pk=tkkCompareKey(r.stok); productTotals.set(pk,(productTotals.get(pk)||0)+(Number(r.ts)||0));
+  const rk=tkkCompareKey(r.birlik); regionTotals.set(rk,(regionTotals.get(rk)||0)+(Number(r.ts)||0));
+ });
+ const productAliases={'çotanak 18.14.14':['çotanak 18.14.14'],'ş.urfa':['ş.urfa','şanlıurfa','sanliurfa'],'g.antep':['g.antep','gaziantep']};
+ const currentProduct=name=>{const k=tkkCompareKey(name); if(productTotals.has(k))return productTotals.get(k); for(const [alias,keys] of Object.entries(productAliases))if(keys.includes(k)){for(const key of keys)if(productTotals.has(key))return productTotals.get(key);} return 0;};
+ const currentRegion=name=>{const k=tkkCompareKey(name); if(regionTotals.has(k))return regionTotals.get(k); const aliases={'ş.urfa':['şanlıurfa','sanliurfa'],'g.antep':['gaziantep']}; for(const a of (aliases[k]||[]))if(regionTotals.has(a))return regionTotals.get(a); return 0;};
+ const pOrig=TKK_AUTUMN_PRODUCTS.reduce((a,x)=>a+x[1],0),pNow=[...productTotals.values()].reduce((a,v)=>a+v,0);
+ const rOrig=TKK_AUTUMN_REGIONS.reduce((a,x)=>a+x[1],0),rNow=TKK_AUTUMN_REGIONS.reduce((a,x)=>a+currentRegion(x[0]),0);
+ const table=(title,first,rows,orig,now)=>`<section><div class="tkk-compare-title">${title}</div><div class="tkk-wrap"><table class="tkk-compare-table"><thead><tr><th>${first}</th><th>ORJİNAL TALEP<br>MİKTARI (TON)</th><th>GÜNCEL TALEP<br>MİKTARI (TON)</th><th>FARK<br>(TON)</th><th>FARK<br>(%)</th></tr></thead><tbody>${rows}<tr class="total"><td>TOPLAM</td><td>${tkkFmt(orig)}</td><td>${tkkFmt(now)}</td><td class="${now-orig<0?'negative':''}">${tkkFmt(now-orig)}</td><td class="${now-orig<0?'negative':''}">${orig?Math.round((now-orig)/orig*100).toLocaleString('tr-TR')+'%':'—'}</td></tr></tbody></table></div></section>`;
+ // Ürün satırlarını Sayfa2'deki Stok Cinsi alanından oluştur; aynı stok farklı
+ // TKK bölgelerinde bulunuyorsa yukarıdaki productTotals içinde tek kalemde toplanır.
+ // Sabit orijinal talep listesi korunur; veride yeni ürün varsa orijinal talebi 0 kabul edilir.
+ const originalByProduct=new Map(TKK_AUTUMN_PRODUCTS.map(([n,o])=>[tkkCompareKey(n),o]));
+ const productNames=[...new Set(tkkSevkRows.map(r=>String(r.stok||'').trim()).filter(Boolean))];
+ const seenProductKeys=new Set(productNames.map(tkkCompareKey));
+ // Orijinal talebi tanımlı olup bu dönem Sayfa2'de siparişi olmayan ürünleri de göster.
+ TKK_AUTUMN_PRODUCTS.forEach(([n])=>{const k=tkkCompareKey(n);if(!seenProductKeys.has(k)){productNames.push(n);seenProductKeys.add(k);}});
+ const products=productNames.map(n=>tkkCompareRow(n,originalByProduct.get(tkkCompareKey(n))||0,currentProduct(n))).join('');
+ const regions=TKK_AUTUMN_REGIONS.map(([n,o])=>tkkCompareRow(n,o,currentRegion(n))).join('');
+ return `<div class="tkk-compare">${table('SONBAHAR ÜRÜN BAZLI','ÜRÜN ADI',products,pOrig,pNow)}${table('SONBAHAR TKK BÖLGE BAZLI','TKK BÖLGE ADI',regions,rOrig,rNow)}</div>`;
+}
+
+function renderTkkSevkTable(){
+  const host=document.getElementById('tkkSevkTableHost'); if(!host) return;
+  if(tkkSevkError&&!tkkSevkRows.length){ host.innerHTML='<div class="tkk-error">'+tkkEsc(tkkSevkError)+'</div>'; return; }
+  if(!tkkSevkRows.length){ host.innerHTML='<div class="tkk-status">Veri yükleniyor…</div>'; return; }
+  const birlik=(document.getElementById('tkkSevkBirlik')||{}).value||'';
+  const order=[], map={};
+  tkkSevkRows.filter(r=>!birlik||r.birlik===birlik).forEach(r=>{
+    let a=map[r.stok];
+    if(!a){ a=map[r.stok]={stok:r.stok,m:TKK_MONTHS.map(()=>({s:0,v:0,b:0})),ts:0,tv:0,tb:0}; order.push(r.stok); }
+    r.m.forEach((x,i)=>{ a.m[i].s+=x.s; a.m[i].v+=x.v; a.m[i].b+=x.b; });
+    a.ts+=r.ts; a.tv+=r.tv; a.tb+=r.tb;
+  });
+  const list=order.map(k=>map[k]);
+  const G={m:TKK_MONTHS.map(()=>({s:0,v:0,b:0})),ts:0,tv:0,tb:0};
+  list.forEach(a=>{ a.m.forEach((x,i)=>{ G.m[i].s+=x.s; G.m[i].v+=x.v; G.m[i].b+=x.b; }); G.ts+=a.ts; G.tv+=a.tv; G.tb+=a.tb; });
+  const d=new Date(), yil=d.getFullYear();
+  const title=`${d.getDate()} ${TKK_AY_UPPER[d.getMonth()]} ${yil} TARİHİ İTİBARİ İLE ${yil} SONBAHAR DÖNEMİ TKK SİPARİŞ SEVK BAKİYE RAPORU`+(birlik?` (${birlik})`:'');
+  const head='<th class="h">Stok Kodu</th>'+TKK_MONTHS.map(m=>`<th class="h">${m}<br>Sip.</th><th class="h">${m}<br>Sevk</th><th class="h">${m}<br>Bky.</th>`).join('')+'<th class="h">Toplam<br>Sipariş</th><th class="h">Toplam<br>Sevk</th><th class="h">Kalan<br>Bakiye</th>';
+  const body=list.map(a=>'<tr><td class="first">'+tkkEsc(a.stok)+'</td>'+a.m.map(x=>`<td>${tkkFmt(x.s)}</td><td>${tkkFmt(x.v)}</td><td>${tkkFmt(x.b)}</td>`).join('')+`<td class="tot">${tkkFmtTot(a.ts)}</td><td class="tot">${tkkFmtTot(a.tv)}</td><td class="tot">${tkkFmtTot(a.tb)}</td></tr>`).join('');
+  const gt='<tr class="gt"><td class="first" style="background:#F8CBAD;color:#c00000">Genel Toplam</td>'+G.m.map(x=>`<td>${tkkFmt(x.s)}</td><td>${tkkFmt(x.v)}</td><td>${tkkFmt(x.b)}</td>`).join('')+`<td>${tkkFmt(G.ts)}</td><td>${tkkFmt(G.tv)}</td><td>${tkkFmt(G.tb)}</td></tr>`;
+  const oran='<tr class="oran"><td class="first" style="background:#DDEBF7;text-align:center">SEVK ORANI</td>'+G.m.map(x=>`<td colspan="3">${tkkPct(x.v,x.s)}</td>`).join('')+`<td colspan="3">${tkkPct(G.tv,G.ts)}</td></tr>`;
+  host.innerHTML=`<div class="tkk-wrap"><table class="tkk-sevk-table"><thead><tr><th class="tkk-title" colspan="22">${tkkEsc(title)}</th></tr><tr>${head}</tr></thead><tbody>${body}${gt}${oran}</tbody></table></div>`+(currentUser==='satis'?renderTkkAutumnComparison():'');
+}
+
+function renderTkkSevkPage(){
+  const root=document.getElementById('tkkPageContent'); if(!root) return;
+  const prev=(document.getElementById('tkkSevkBirlik')||{}).value||'';
+  const birlikler=[...new Set(tkkSevkRows.map(r=>r.birlik).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'tr'));
+  const status=tkkSevkBusy?'Sayfa2 yükleniyor…':(tkkSevkAt?'Son güncelleme: '+new Date(tkkSevkAt).toLocaleString('tr-TR'):'');
+  root.innerHTML=`<div class="budget-page-head"><div><div class="budget-page-title">📦 TKK Sipariş Sevk Bakiye</div><div class="budget-page-subtitle">Canlı veri kaynağı: Google Sheets → Sayfa2 (otomatik senkronizasyon)</div></div><button class="btn btn-sm btn-secondary" id="tkkSevkRefresh">↻ Şimdi güncelle</button></div>`+
+    `<div class="tkk-controls"><label for="tkkSevkBirlik">TKK Bölge Birliği</label><select id="tkkSevkBirlik"><option value="">Tümü</option>${birlikler.map(b=>`<option value="${tkkEsc(b)}"${b===prev?' selected':''}>${tkkEsc(b)}</option>`).join('')}</select><span class="tkk-status" id="tkkSevkStatus">${status || 'Google Sheets bağlantısı hazır'}</span></div>`+
+    `<div id="tkkSevkTableHost"></div>`;
+  document.getElementById('tkkSevkBirlik').onchange=renderTkkSevkTable;
+  document.getElementById('tkkSevkRefresh').onclick=()=>loadTkkSevk(true);
+  renderTkkSevkTable();
+}
+const TKK_REFRESH_MINUTES=60;
+async function loadTkkSevk(force){
+  if(tkkSevkBusy) return;
+  const isFresh=tkkSevkAt && (Date.now()-Number(tkkSevkAt)) < TKK_REFRESH_MINUTES*60000;
+  if(!force && tkkSevkRows.length && isFresh){ renderTkkSevkPage(); return; }
+  tkkSevkBusy=true; renderTkkSevkPage();
+  try{ storeTkkSevk(await fetchTkkSevkSheet()); }
+  catch(e){
+    tkkSevkError=(e&&e.message)?e.message:String(e);
+    try{ tkkSevkError+='\n\nTeşhis → '+await sheetDiagnostics(); }catch(x){}
+  }
+  tkkSevkBusy=false;
+  renderTkkSevkPage();
+  if(tkkSevkError&&tkkSevkRows.length){ const st=document.getElementById('tkkSevkStatus'); if(st) st.textContent='⚠ Google Sheets güncellenemedi; son başarılı kayıt gösteriliyor ('+(tkkSevkAt?new Date(tkkSevkAt).toLocaleString('tr-TR'):'')+')'; }
+}
+// Dashboard açıkken TKK verisini saatte bir arka planda yenile.
+if(!window.__tkkAutoRefreshStarted){
+  window.__tkkAutoRefreshStarted=true;
+  setInterval(()=>{
+    const page=document.getElementById('tkkPageContent');
+    if(page && !page.classList.contains('hidden') && document.visibilityState==='visible') loadTkkSevk(false);
+  },TKK_REFRESH_MINUTES*60000);
+}
+
+function showTkkSevkPage(){
+  // Arayüz düğmesi gizli olsa bile diğer kullanıcılar bu sayfayı açamaz.
+  if(currentUser !== 'satis'){
+    alert('Bu alanı yalnızca Genel Satış kullanıcısı görüntüleyebilir.');
+    return;
+  }
+  try{ hideLivePage(); }catch(e){}
+  try{ setConsumptionFilterMode(false); }catch(e){}
+  document.getElementById('dashboardContent').classList.remove('hidden');
+  document.querySelector('#dashboardContent > #kpiArea').classList.add('hidden');
+  document.querySelector('#dashboardContent > .chart-grid').classList.add('hidden');
+  document.querySelector('#dashboardContent > .chart-card').classList.add('hidden');
+  ['budgetPageContent','balancePageContent','consumptionPageContent','livePageContent'].forEach(id=>{ const e=document.getElementById(id); if(e) e.classList.add('hidden'); });
+  document.getElementById('tkkPageContent').classList.remove('hidden');
+  const f=document.querySelector('.filters'); if(f) f.classList.add('tkk-hide');
+  document.getElementById('salesTopTitle').textContent='📦 TKK Sipariş Sevk Bakiye';
+  ['livePageBtn','budgetPageBtn','balancePageBtn','consumptionPageBtn'].forEach(id=>{ const b=document.getElementById(id); if(b) b.classList.add('hidden'); });
+  const tb=document.getElementById('tkkPageBtn'); tb.classList.remove('hidden'); tb.textContent='📊 Dashboard'; tb.onclick=showDashboardPage;
+  renderTkkSevkPage();
+  loadTkkSevk(false);
+}
+function hideTkkPage(){
+  const tp=document.getElementById('tkkPageContent'); if(tp) tp.classList.add('hidden');
+  const f=document.querySelector('.filters'); if(f) f.classList.remove('tkk-hide');
+  const b=document.getElementById('tkkPageBtn'); if(b){ b.classList.toggle('hidden', currentUser !== 'satis'); b.textContent='📦 TKK Sipariş Sevk Bakiye'; b.onclick=showTkkSevkPage; }
+}
+['showBudgetRealizationPage','showSalesBalancePage','showConsumptionPage','showDashboardPage','showLiveSalesPage'].forEach(n=>{
+  const orig=window[n]; if(typeof orig!=='function') return;
+  window[n]=function(){
+    hideTkkPage();
+    const r=orig.apply(this,arguments);
+    if(n==='showLiveSalesPage'||n==='showConsumptionPage'||n==='showSalesBalancePage'){ const b=document.getElementById('tkkPageBtn'); if(b) b.classList.add('hidden'); }
+    return r;
+  };
+});
 </script>
 </body>
 </html>
