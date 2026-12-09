@@ -249,6 +249,22 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
 .tkk-compare-table tr.total td{background:#DDEBF7;font-weight:800}
 .tkk-compare-table td.negative{background:#F4CCCC;color:#C00000;font-weight:800}
 </style>
+
+<style id="tkk-sort-fullscreen-style">
+.tkk-sortable th[data-sort-ready="1"]{cursor:pointer;user-select:none;position:relative}
+.tkk-sortable th[data-sort-ready="1"]:hover{filter:brightness(.96);outline:2px solid #8bb7e8;outline-offset:-2px}
+.tkk-sortable .sort-indicator{font-size:10px;margin-left:4px;color:#175cd3}
+.tkk-fullscreen{position:fixed;inset:0;z-index:100500;background:rgba(15,23,42,.78);display:none;padding:12px;box-sizing:border-box}
+.tkk-fullscreen.open{display:flex;flex-direction:column}
+.tkk-fullscreen-head{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;padding:10px 14px;border-radius:12px 12px 0 0}
+.tkk-fullscreen-title{font-weight:800;font-size:16px;color:#1d2939}
+.tkk-fullscreen-close{border:0;border-radius:8px;padding:8px 14px;background:#e9eef5;font-size:20px;cursor:pointer}
+.tkk-fullscreen-body{background:#fff;overflow:auto;flex:1;min-height:0;border-radius:0 0 12px 12px;padding:10px}
+.tkk-fullscreen-body .tkk-wrap{overflow:visible;border:0}
+.tkk-fullscreen-body table{width:max-content;min-width:100%;font-size:14px}
+.tkk-fullscreen-body th,.tkk-fullscreen-body td{padding:9px 11px}
+@media(max-width:700px){.tkk-fullscreen{padding:4px}.tkk-fullscreen-head{padding:8px}.tkk-fullscreen-title{font-size:13px}.tkk-fullscreen-body{padding:4px}}
+</style>
 </head>
 <body>
 <div id="loginView">
@@ -961,7 +977,7 @@ async function autoSyncIfNeeded() {
   const content = document.getElementById('dashboardContent');
   const showLoading = !data.length && currentUser !== 'admin';
   if (showLoading) {
-    banner.innerHTML = '<strong>⏳ Veriler Gübretaş Genel Müdürlük\'ten yükleniyor…</strong><br>Lütfen bekleyin.';
+    banner.innerHTML = '<strong>⏳ Gübretaş Genel Müdürlük\'ten yükleniyor…</strong><br>Lütfen bekleyin.';
     banner.classList.remove('hidden'); content.classList.add('hidden');
   }
   await syncFromSheet({ refreshUI: false });
@@ -1984,7 +2000,7 @@ function sortDashboardTable(table, colIndex){
   const rows=Array.from(tbody.querySelectorAll('tr'));
   const key=colIndex;
   // TOPLAM satırları sıralamaya katılmaz; her zaman en altta kalır.
-  const totalRows=rows.filter(r=>r.classList.contains('budget-total')||r.classList.contains('manager-total')||/^\s*TOPLAM/i.test(r.cells[0]?.innerText||''));
+  const totalRows=rows.filter(r=>r.classList.contains('budget-total')||r.classList.contains('manager-total')||r.classList.contains('gt')||r.classList.contains('oran')||r.classList.contains('total')||/^\s*(TOPLAM|GENEL TOPLAM|SEVK ORANI)/i.test(r.cells[0]?.innerText||''));
   const detailRows=rows.filter(r=>!totalRows.includes(r) && r.cells.length>1);
   const emptyRows=rows.filter(r=>!totalRows.includes(r)&&!detailRows.includes(r));
   // Sütun sayısal mı? (boş / "-" hücreler hariç tüm hücreler sayıysa)
@@ -2010,7 +2026,7 @@ function sortDashboardTable(table, colIndex){
   [...detailRows,...emptyRows,...totalRows].forEach(r=>tbody.appendChild(r));
   table.dataset.sortState=key+':'+(asc?'asc':'desc');
   table.querySelectorAll('th .sort-indicator').forEach(x=>x.textContent='');
-  const th=table.tHead?.rows[0]?.cells[colIndex];
+  const th=Array.from(table.tHead?.querySelectorAll('th')||[]).find(x=>x.dataset.sortReady==='1' && x.cellIndex===colIndex) || table.tHead?.rows[0]?.cells[colIndex];
   if(th){
     let ind=th.querySelector('.sort-indicator');
     if(!ind){ind=document.createElement('span');ind.className='sort-indicator';th.appendChild(ind);}
@@ -3884,6 +3900,57 @@ function hideTkkPage(){
     return r;
   };
 });
+</script>
+
+<script id="tkk-sort-fullscreen-script">
+(function(){
+  function prepTable(table){
+    if(!table || table.dataset.tkkPrepared==='1') return;
+    table.dataset.tkkPrepared='1'; table.classList.add('tkk-sortable');
+    const rows=Array.from(table.tHead?.rows||[]);
+    // TKK sevk tablosunda ilk satır başlık bandı (tek hücre colspan), sıralanabilir başlık ikinci satırdadır.
+    const headerRow=rows.length>1 && rows[0].cells.length===1 ? rows[1] : rows[0];
+    if(headerRow) Array.from(headerRow.cells).forEach(th=>{
+      if(th.colSpan>1 || th.classList.contains('tkk-title')) return;
+      th.dataset.sortReady='1';
+      if(!th.querySelector('.sort-indicator')) th.insertAdjacentHTML('beforeend',' <span class="sort-indicator"></span>');
+      th.title='Sıralamak için tıklayın';
+    });
+  }
+  function prepareVisible(){
+    document.querySelectorAll('#tkkSevkTableHost table.tkk-sevk-table, #tkkSevkTableHost table.tkk-compare-table').forEach(prepTable);
+  }
+  function ensureModal(){
+    let modal=document.getElementById('tkkTableFullscreen'); if(modal) return modal;
+    modal=document.createElement('div'); modal.id='tkkTableFullscreen'; modal.className='tkk-fullscreen';
+    modal.innerHTML='<div class="tkk-fullscreen-head"><div class="tkk-fullscreen-title">Tablo görünümü</div><button type="button" class="tkk-fullscreen-close" aria-label="Kapat">×</button></div><div class="tkk-fullscreen-body"></div>';
+    document.body.appendChild(modal);
+    modal.querySelector('.tkk-fullscreen-close').addEventListener('click',closeModal);
+    modal.addEventListener('click',e=>{if(e.target===modal)closeModal();});
+    return modal;
+  }
+  function closeModal(){const m=document.getElementById('tkkTableFullscreen');if(m){m.classList.remove('open');m.querySelector('.tkk-fullscreen-body').innerHTML='';}}
+  function openModal(table){
+    const modal=ensureModal(), body=modal.querySelector('.tkk-fullscreen-body'); body.innerHTML='';
+    const clone=table.cloneNode(true); clone.dataset.tkkPrepared=''; clone.classList.add('tkk-sortable');
+    // Sıralama işaretçileri klonda da çalışsın.
+    clone.querySelectorAll('th').forEach(th=>{if(th.dataset.sortReady==='1'){th.dataset.sortReady='1';if(!th.querySelector('.sort-indicator'))th.insertAdjacentHTML('beforeend',' <span class="sort-indicator"></span>');}});
+    const wrap=document.createElement('div');wrap.className='tkk-wrap';wrap.appendChild(clone);body.appendChild(wrap);
+    const section=table.closest('section');
+    modal.querySelector('.tkk-fullscreen-title').textContent=section?.querySelector('.tkk-compare-title')?.textContent || table.querySelector('.tkk-title')?.innerText || 'TKK Rapor Tablosu';
+    modal.classList.add('open');
+  }
+  document.addEventListener('click',e=>{
+    const th=e.target.closest('th');
+    if(th && th.dataset.sortReady==='1') return; // Başlık tıklaması sıralama içindir.
+    const table=e.target.closest('#tkkSevkTableHost table.tkk-sevk-table, #tkkSevkTableHost table.tkk-compare-table');
+    if(table) openModal(table);
+  });
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+  const observer=new MutationObserver(prepareVisible);
+  observer.observe(document.getElementById('tkkPageContent')||document.body,{childList:true,subtree:true});
+  prepareVisible();
+})();
 </script>
 </body>
 </html>
