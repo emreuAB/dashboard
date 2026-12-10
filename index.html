@@ -226,9 +226,13 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
 </style>
 <style>
 .filters.tkk-hide{display:none!important}
-.tkk-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:4px 0 12px}
-.tkk-controls label{font-size:12px;font-weight:700;color:#475467}
-.tkk-controls select{min-width:220px;padding:8px 10px;border:1px solid #d0d5dd;border-radius:8px;background:#fff;font-size:13px}
+.tkk-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:4px 0 12px;background:#dc2626;padding:12px 14px;border-radius:12px;position:sticky;top:52px;z-index:25;box-shadow:0 4px 12px rgba(16,24,40,.10)}
+.tkk-f{display:flex;flex-direction:column;gap:5px}
+.tkk-controls label{font-size:11px;font-weight:700;color:#fff}
+.tkk-controls select{min-width:200px;padding:8px 10px;border:1px solid #d0d5dd;border-radius:8px;background:#fff;color:#101828;font-size:13px}
+.tkk-controls label.tkk-file{color:#101828;cursor:pointer}
+.tkk-controls .tkk-status{color:#fff;align-self:center;margin-left:auto}
+@media(max-width:760px){.tkk-controls{position:static}.tkk-f{width:100%}}
 .tkk-status{font-size:12px;color:#667085}
 .tkk-error{background:#fef3f2;border:1px solid #fecdca;color:#b42318;border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.5;white-space:pre-wrap}
 .tkk-wrap{overflow:auto;background:#fff;border:1px solid #cfd6df;border-radius:10px}
@@ -3605,10 +3609,11 @@ function exportDashboardPDF(){
 
 <script>
 /* ===== TKK SİPARİŞ SEVK BAKİYE (Google Sheets → "Sayfa2") ===== */
-const TKK_MONTHS=['Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
-const TKK_STORE_KEY='gubretas_tkk_sevk_v1';
+const TKK_MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+let tkkSevkCols={months:[],donem:false,orig:false}; /* sayfada bulunan sütunlar */
+const TKK_STORE_KEY='gubretas_tkk_sevk_v2';
 let tkkSevkRows=[], tkkSevkAt=null, tkkSevkBusy=false, tkkSevkError='';
-(function(){ try{ const o=JSON.parse(localStorage.getItem(TKK_STORE_KEY)||'null'); if(o&&Array.isArray(o.rows)){ tkkSevkRows=o.rows; tkkSevkAt=o.at||null; } }catch(e){} })();
+(function(){ try{ const o=JSON.parse(localStorage.getItem(TKK_STORE_KEY)||'null'); if(o&&Array.isArray(o.rows)&&o.cols){ tkkSevkRows=o.rows; tkkSevkCols=o.cols; tkkSevkAt=o.at||null; } }catch(e){} })();
 
 const _tkkNorm=h=>String(h??'').replace(/\s+/g,' ').trim().toLocaleLowerCase('tr');
 function tkkNum(v){
@@ -3619,6 +3624,12 @@ function tkkNum(v){
   if(/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(t)||/^-?\d+,\d+$/.test(t)) return parseFloat(t.replace(/\./g,'').replace(',','.'))||0;
   const n=parseFloat(t.replace(/,/g,'')); return Number.isFinite(n)?n:0;
 }
+function tkkDonemAdi(v){
+  const t=_tkkNorm(v);
+  if(t.includes('sonbahar')) return 'Sonbahar';
+  if(/lkbahar/.test(t)) return 'İlkbahar';
+  return String(v??'').trim();
+}
 function parseTkkSevkAOA(aoa){
   const hi=aoa.findIndex(r=>r.some(c=>_tkkNorm(c)==='stok cinsi'));
   if(hi<0) throw new Error("Sayfa2'de 'Stok Cinsi' başlığı bulunamadı");
@@ -3628,6 +3639,9 @@ function parseTkkSevkAOA(aoa){
   const mi=TKK_MONTHS.map(m=>({s:ix(m+' Sipariş'),v:ix(m+' Sevk'),b:ix(m+' Bakiye')}));
   if(mi.every(c=>c.s<0&&c.v<0&&c.b<0)) throw new Error("Sayfa2 başlıkları beklenenle eşleşmedi (örn. 'Temmuz Sipariş', 'Temmuz Sevk', 'Temmuz Bakiye')");
   const iTs=ix('Sipariş Toplam'), iTv=ix('Sevk Toplam'), iTb=ix('Bakiye Toplam');
+  const iD=ix('Dönem');
+  const iO=[ix('Orijinal Talep Miktarı'),ix('Orjinal Talep Miktarı'),ix('Orijinal Talep Miktar'),ix('Orjinal Talep Miktar')].find(i=>i>=0)??-1;
+  tkkSevkCols={months:TKK_MONTHS.map((m,i)=>(mi[i].s>=0||mi[i].v>=0||mi[i].b>=0)?i:-1).filter(i=>i>=0),donem:iD>=0,orig:iO>=0};
   const val=(row,i)=>i>=0?tkkNum(row[i]):0;
   const has=(row,i)=>i>=0&&row[i]!==''&&row[i]!==undefined&&row[i]!==null;
   const rows=[];
@@ -3638,6 +3652,7 @@ function parseTkkSevkAOA(aoa){
     if(!stok||/^(genel\s*)?toplam$/i.test(stok)||/^(genel\s*)?toplam$/i.test(birlik)) continue;
     const m=mi.map(c=>({s:val(row,c.s),v:val(row,c.v),b:val(row,c.b)}));
     rows.push({
+      donem:iD>=0?tkkDonemAdi(row[iD]):'', orig:val(row,iO),
       birlik, stok, m,
       ts:has(row,iTs)?val(row,iTs):m.reduce((a,x)=>a+x.s,0),
       tv:has(row,iTv)?val(row,iTv):m.reduce((a,x)=>a+x.v,0),
@@ -3648,7 +3663,7 @@ function parseTkkSevkAOA(aoa){
 }
 function storeTkkSevk(rows){
   tkkSevkRows=rows; tkkSevkAt=Date.now(); tkkSevkError='';
-  try{ localStorage.setItem(TKK_STORE_KEY,JSON.stringify({at:tkkSevkAt,rows})); }catch(e){}
+  try{ localStorage.setItem(TKK_STORE_KEY,JSON.stringify({at:tkkSevkAt,rows,cols:tkkSevkCols})); }catch(e){}
 }
 /* Ana veri çekilirken indirilen xlsx içinde Sayfa2 varsa aynı anda alınır */
 function captureTkkSevkFromWorkbook(wb){
@@ -3706,6 +3721,24 @@ function tkkSheetFromText(text,label){
   const wb=XLSX.read(text,{type:'string',raw:true});
   return parseTkkSevkAOA(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''}));
 }
+/* Yerel dosyadan (file://) fetch engellendiği için veri <script> etiketiyle alınır (Google gviz / JSONP). */
+function tkkJsonp(base,query){
+  return new Promise((resolve,reject)=>{
+    const cb='tkkGviz_'+Date.now()+'_'+Math.floor(Math.random()*1e6), sc=document.createElement('script');
+    const done=(fn,val)=>{ clearTimeout(timer); window[cb]=()=>{}; sc.remove(); fn(val); };
+    const timer=setTimeout(()=>done(reject,new Error('zaman aşımı (60 sn)')),60000);
+    window[cb]=res=>{
+      try{
+        if(!res||res.status==='error') throw new Error((res&&res.errors&&res.errors[0]&&(res.errors[0].detailed_message||res.errors[0].message))||'Google hata döndürdü');
+        const aoa=[res.table.cols.map(c=>c.label||'')].concat(res.table.rows.map(r=>(r.c||[]).map(c=>c&&c.v!=null?c.v:'')));
+        done(resolve,parseTkkSevkAOA(aoa));
+      }catch(e){ done(reject,e); }
+    };
+    sc.onerror=()=>done(reject,new Error('yanıt alınamadı (tablo herkese açık olmayabilir)'));
+    sc.src=base+'/gviz/tq?'+query+'&headers=1&tqx='+encodeURIComponent('out:json;responseHandler:'+cb)+'&_='+Date.now();
+    document.head.appendChild(sc);
+  });
+}
 async function fetchTkkSevkSheet(){
   const url=getTkkSheetUrl();
   const gid=(url.match(/[#&?]gid=(\d+)/)||[])[1]||'';
@@ -3725,6 +3758,10 @@ async function fetchTkkSevkSheet(){
     cands.push(['CSV gviz (Sayfa2 adı)',base+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent('Sayfa2')]);
   }
   const attempts=[];
+  if(id){
+    try{ return await tkkJsonp('https://docs.google.com/spreadsheets/d/'+id, gid?'gid='+gid:'sheet=Sayfa2'); }
+    catch(e){ attempts.push('Script yöntemi: '+(e&&e.message?e.message:e)); }
+  }
   for(const [label,u] of cands){
     try{
       const res=await fetchWithTimeout(u,60000);
@@ -3768,50 +3805,72 @@ function tkkFmt(n){ const r=Math.round(n); return (r<0?'-':'')+String(Math.abs(r
 function tkkFmtTot(n){ return Math.round(n)===0?'-':tkkFmt(n); }
 function tkkPct(v,s){ return s?(v/s*100).toLocaleString('tr-TR',{minimumFractionDigits:2,maximumFractionDigits:2})+'%':'-'; }
 
-/* Sonbahar talep karşılaştırması: orijinal miktarlar sabit, güncel miktarlar Sayfa2 Sipariş Toplam alanından gelir. */
-const TKK_AUTUMN_PRODUCTS=[
- ['ÇOTANAK 18.14.14',643],['13.18.15',345],['POTASYUM SÜLFAT GR.',668],['AS GR',6977],['N33',4415],['CAN',8345],['13.18.15 BOR',677],['GREENFEST',0],['13.24.12.ZN',7467],['15.15.15 S',5451],['13.25.5.ZN',25515],['15.15.15',6378],['ÜRE GR.',76813],['20.20.0 ZN',80761],['AS21',13124],['15.15.15 ZN',16389],['TSP',5736],['DAP',129409],['MAP',140],['20.20.0',200934],['15.25.10.ZN',0],['FULLGREEN',0],['AN33',0]
-];
-const TKK_AUTUMN_REGIONS=[
- ['İzmir Bölge',17362],['Denizli Bölge',26732],['Konya Bölge',36743],['Ankara Bölge',67707],['Şanlıurfa Bölge',35992],['Erzurum Bölge',7301],['Antalya Bölge',20534],['Samsun Bölge',18071],['Sivas Bölge',31079],['Gaziantep Bölge',19017],['Kayseri Bölge',64505],['Sakarya Bölge',15037],['Balıkesir Bölge',28029],['Kütahya Bölge',53166],['Malatya Bölge',34360],['Tekirdağ Bölge',69516],['Mersin Bölge',39305],['Trabzon Bölge',5731]
-];
+/* Talep karşılaştırması: orijinal miktar 'Orijinal Talep Miktarı', güncel miktar 'Sipariş Toplam' sütunundan gelir. */
 function tkkCompareKey(v){return String(v??'').trim().toLocaleLowerCase('tr').replace(/\s+/g,' ');}
 function tkkCompareRow(label,original,current){
  const diff=current-original, pct=original?diff/original*100:null;
  return `<tr><td>${tkkEsc(label)}</td><td>${tkkFmt(original)}</td><td>${tkkFmt(current)}</td><td class="${diff<0?'negative':''}">${tkkFmt(diff)}</td><td class="${diff<0?'negative':''}">${pct===null?(current?'—':'0%'):Math.round(pct).toLocaleString('tr-TR')+'%'}</td></tr>`;
 }
-function renderTkkAutumnComparison(){
- const productTotals=new Map(),regionTotals=new Map();
- tkkSevkRows.forEach(r=>{
-  const pk=tkkCompareKey(r.stok); productTotals.set(pk,(productTotals.get(pk)||0)+(Number(r.ts)||0));
-  const rk=tkkCompareKey(r.birlik); regionTotals.set(rk,(regionTotals.get(rk)||0)+(Number(r.ts)||0));
- });
- const productAliases={'çotanak 18.14.14':['çotanak 18.14.14'],'ş.urfa':['ş.urfa','şanlıurfa','sanliurfa'],'g.antep':['g.antep','gaziantep']};
- const currentProduct=name=>{const k=tkkCompareKey(name); if(productTotals.has(k))return productTotals.get(k); for(const [alias,keys] of Object.entries(productAliases))if(keys.includes(k)){for(const key of keys)if(productTotals.has(key))return productTotals.get(key);} return 0;};
- const currentRegion=name=>{const k=tkkCompareKey(name); if(regionTotals.has(k))return regionTotals.get(k); const aliases={'ş.urfa':['şanlıurfa','sanliurfa'],'g.antep':['gaziantep']}; for(const a of (aliases[k]||[]))if(regionTotals.has(a))return regionTotals.get(a); return 0;};
- const pOrig=TKK_AUTUMN_PRODUCTS.reduce((a,x)=>a+x[1],0),pNow=[...productTotals.values()].reduce((a,v)=>a+v,0);
- const rOrig=TKK_AUTUMN_REGIONS.reduce((a,x)=>a+x[1],0),rNow=TKK_AUTUMN_REGIONS.reduce((a,x)=>a+currentRegion(x[0]),0);
- const table=(title,first,rows,orig,now)=>`<section><div class="tkk-compare-title">${title}</div><div class="tkk-wrap"><table class="tkk-compare-table"><thead><tr><th>${first}</th><th>ORJİNAL TALEP<br>MİKTARI (TON)</th><th>GÜNCEL TALEP<br>MİKTARI (TON)</th><th>FARK<br>(TON)</th><th>FARK<br>(%)</th></tr></thead><tbody>${rows}<tr class="total"><td>TOPLAM</td><td>${tkkFmt(orig)}</td><td>${tkkFmt(now)}</td><td class="${now-orig<0?'negative':''}">${tkkFmt(now-orig)}</td><td class="${now-orig<0?'negative':''}">${orig?Math.round((now-orig)/orig*100).toLocaleString('tr-TR')+'%':'—'}</td></tr></tbody></table></div></section>`;
- // Ürün satırlarını Sayfa2'deki Stok Cinsi alanından oluştur; aynı stok farklı
- // TKK bölgelerinde bulunuyorsa yukarıdaki productTotals içinde tek kalemde toplanır.
- // Sabit orijinal talep listesi korunur; veride yeni ürün varsa orijinal talebi 0 kabul edilir.
- const originalByProduct=new Map(TKK_AUTUMN_PRODUCTS.map(([n,o])=>[tkkCompareKey(n),o]));
- const productNames=[...new Set(tkkSevkRows.map(r=>String(r.stok||'').trim()).filter(Boolean))];
- const seenProductKeys=new Set(productNames.map(tkkCompareKey));
- // Orijinal talebi tanımlı olup bu dönem Sayfa2'de siparişi olmayan ürünleri de göster.
- TKK_AUTUMN_PRODUCTS.forEach(([n])=>{const k=tkkCompareKey(n);if(!seenProductKeys.has(k)){productNames.push(n);seenProductKeys.add(k);}});
- const products=productNames.map(n=>tkkCompareRow(n,originalByProduct.get(tkkCompareKey(n))||0,currentProduct(n))).join('');
- const regions=TKK_AUTUMN_REGIONS.map(([n,o])=>tkkCompareRow(n,o,currentRegion(n))).join('');
- return `<div class="tkk-compare">${table('SONBAHAR ÜRÜN BAZLI','ÜRÜN ADI',products,pOrig,pNow)}${table('SONBAHAR TKK BÖLGE BAZLI','TKK BÖLGE ADI',regions,rOrig,rNow)}</div>`;
+function renderTkkComparison(rows,donem){
+  const group=field=>{
+    const map=new Map();
+    rows.forEach(r=>{
+      const k=tkkCompareKey(r[field]); if(!k) return;
+      let a=map.get(k); if(!a){ a={ad:r[field],orig:0,now:0}; map.set(k,a); }
+      a.orig+=Number(r.orig)||0; a.now+=Number(r.ts)||0;
+    });
+    return [...map.values()];
+  };
+  const prefix=donem?donem.toLocaleUpperCase('tr')+' ':'';
+  const table=(title,first,list)=>{
+    const orig=list.reduce((a,x)=>a+x.orig,0), now=list.reduce((a,x)=>a+x.now,0), neg=now-orig<0?'negative':'';
+    return `<section><div class="tkk-compare-title">${tkkEsc(prefix+title)}</div><div class="tkk-wrap"><table class="tkk-compare-table"><thead><tr><th>${first}</th><th>ORJİNAL TALEP<br>MİKTARI (TON)</th><th>GÜNCEL TALEP<br>MİKTARI (TON)</th><th>FARK<br>(TON)</th><th>FARK<br>(%)</th></tr></thead><tbody>${list.map(x=>tkkCompareRow(x.ad,x.orig,x.now)).join('')}<tr class="total"><td>TOPLAM</td><td>${tkkFmt(orig)}</td><td>${tkkFmt(now)}</td><td class="${neg}">${tkkFmt(now-orig)}</td><td class="${neg}">${orig?Math.round((now-orig)/orig*100).toLocaleString('tr-TR')+'%':'—'}</td></tr></tbody></table></div></section>`;
+  };
+  return `<div class="tkk-compare">${table('ÜRÜN BAZLI','ÜRÜN ADI',group('stok'))}${table('TKK BÖLGE BAZLI','TKK BÖLGE ADI',group('birlik'))}</div>`;
+}
+
+/* Filtreler: Dönem → TKK → Ürün */
+let tkkFilter={donem:null,birlik:'',stok:''};
+function tkkFilteredRows(){
+  const f=tkkFilter;
+  return tkkSevkRows.filter(r=>(!f.donem||r.donem===f.donem)&&(!f.birlik||r.birlik===f.birlik)&&(!f.stok||r.stok===f.stok));
+}
+/* Sonbahar: Temmuz–Aralık, İlkbahar: Ocak–Haziran. Sayfada o aylar yoksa mevcut aylar gösterilir. */
+function tkkVisibleMonths(){
+  const all=tkkSevkCols.months, d=tkkFilter.donem;
+  const own=all.filter(i=>d==='Sonbahar'?i>=6:d==='İlkbahar'?i<6:true);
+  return own.length?own:all;
+}
+function tkkFillFilters(){
+  const uniq=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>x.localeCompare(y,'tr'));
+  const donemler=uniq(tkkSevkRows.map(r=>r.donem));
+  if(tkkSevkRows.length){
+    if(tkkFilter.donem===null) tkkFilter.donem=donemler.includes('Sonbahar')?'Sonbahar':(donemler[0]||'');
+    if(tkkFilter.donem && !donemler.includes(tkkFilter.donem)) tkkFilter.donem='';
+  }
+  const inDonem=tkkSevkRows.filter(r=>!tkkFilter.donem||r.donem===tkkFilter.donem);
+  const birlikler=uniq(inDonem.map(r=>r.birlik));
+  if(tkkFilter.birlik && !birlikler.includes(tkkFilter.birlik)) tkkFilter.birlik='';
+  const stoklar=uniq(inDonem.filter(r=>!tkkFilter.birlik||r.birlik===tkkFilter.birlik).map(r=>r.stok));
+  if(tkkFilter.stok && !stoklar.includes(tkkFilter.stok)) tkkFilter.stok='';
+  const fill=(id,list,sel)=>{
+    const el=document.getElementById(id); if(!el) return;
+    el.innerHTML='<option value="">Tümü</option>'+list.map(v=>`<option value="${tkkEsc(v)}"${v===sel?' selected':''}>${tkkEsc(v)}</option>`).join('');
+  };
+  fill('tkkFDonem',donemler,tkkFilter.donem);
+  fill('tkkSevkBirlik',birlikler,tkkFilter.birlik);
+  fill('tkkFUrun',stoklar,tkkFilter.stok);
 }
 
 function renderTkkSevkTable(){
   const host=document.getElementById('tkkSevkTableHost'); if(!host) return;
   if(tkkSevkError&&!tkkSevkRows.length){ host.innerHTML='<div class="tkk-error">'+tkkEsc(tkkSevkError)+'</div>'; return; }
   if(!tkkSevkRows.length){ host.innerHTML='<div class="tkk-status">Veri yükleniyor…</div>'; return; }
-  const birlik=(document.getElementById('tkkSevkBirlik')||{}).value||'';
+  const {donem,birlik,stok}=tkkFilter;
+  const rows=tkkFilteredRows(), months=tkkVisibleMonths();
+  if(!rows.length){ host.innerHTML='<div class="tkk-status">Bu filtrelerle kayıt bulunamadı.</div>'; return; }
   const order=[], map={};
-  tkkSevkRows.filter(r=>!birlik||r.birlik===birlik).forEach(r=>{
+  rows.forEach(r=>{
     let a=map[r.stok];
     if(!a){ a=map[r.stok]={stok:r.stok,m:TKK_MONTHS.map(()=>({s:0,v:0,b:0})),ts:0,tv:0,tb:0}; order.push(r.stok); }
     r.m.forEach((x,i)=>{ a.m[i].s+=x.s; a.m[i].v+=x.v; a.m[i].b+=x.b; });
@@ -3821,23 +3880,33 @@ function renderTkkSevkTable(){
   const G={m:TKK_MONTHS.map(()=>({s:0,v:0,b:0})),ts:0,tv:0,tb:0};
   list.forEach(a=>{ a.m.forEach((x,i)=>{ G.m[i].s+=x.s; G.m[i].v+=x.v; G.m[i].b+=x.b; }); G.ts+=a.ts; G.tv+=a.tv; G.tb+=a.tb; });
   const d=new Date(), yil=d.getFullYear();
-  const title=`${d.getDate()} ${TKK_AY_UPPER[d.getMonth()]} ${yil} TARİHİ İTİBARİ İLE ${yil} SONBAHAR DÖNEMİ TKK SİPARİŞ SEVK BAKİYE RAPORU`+(birlik?` (${birlik})`:'');
-  const head='<th class="h">Stok Kodu</th>'+TKK_MONTHS.map(m=>`<th class="h">${m}<br>Sip.</th><th class="h">${m}<br>Sevk</th><th class="h">${m}<br>Bky.</th>`).join('')+'<th class="h">Toplam<br>Sipariş</th><th class="h">Toplam<br>Sevk</th><th class="h">Kalan<br>Bakiye</th>';
-  const body=list.map(a=>'<tr><td class="first">'+tkkEsc(a.stok)+'</td>'+a.m.map(x=>`<td>${tkkFmt(x.s)}</td><td>${tkkFmt(x.v)}</td><td>${tkkFmt(x.b)}</td>`).join('')+`<td class="tot">${tkkFmtTot(a.ts)}</td><td class="tot">${tkkFmtTot(a.tv)}</td><td class="tot">${tkkFmtTot(a.tb)}</td></tr>`).join('');
-  const gt='<tr class="gt"><td class="first" style="background:#F8CBAD;color:#c00000">Genel Toplam</td>'+G.m.map(x=>`<td>${tkkFmt(x.s)}</td><td>${tkkFmt(x.v)}</td><td>${tkkFmt(x.b)}</td>`).join('')+`<td>${tkkFmt(G.ts)}</td><td>${tkkFmt(G.tv)}</td><td>${tkkFmt(G.tb)}</td></tr>`;
-  const oran='<tr class="oran"><td class="first" style="background:#DDEBF7;text-align:center">SEVK ORANI</td>'+G.m.map(x=>`<td colspan="3">${tkkPct(x.v,x.s)}</td>`).join('')+`<td colspan="3">${tkkPct(G.tv,G.ts)}</td></tr>`;
-  host.innerHTML=`<div class="tkk-wrap"><table class="tkk-sevk-table"><thead><tr><th class="tkk-title" colspan="22">${tkkEsc(title)}</th></tr><tr>${head}</tr></thead><tbody>${body}${gt}${oran}</tbody></table></div>`+(currentUser==='satis'?renderTkkAutumnComparison():'');
+  const title=`${d.getDate()} ${TKK_AY_UPPER[d.getMonth()]} ${yil} TARİHİ İTİBARİ İLE ${yil} ${donem?donem.toLocaleUpperCase('tr')+' DÖNEMİ ':''}TKK SİPARİŞ SEVK BAKİYE RAPORU`+([birlik,stok].filter(Boolean).length?` (${[birlik,stok].filter(Boolean).join(' / ')})`:'');
+  const head='<th class="h">Stok Kodu</th>'+months.map(i=>TKK_MONTHS[i]).map(m=>`<th class="h">${m}<br>Sip.</th><th class="h">${m}<br>Sevk</th><th class="h">${m}<br>Bky.</th>`).join('')+'<th class="h">Toplam<br>Sipariş</th><th class="h">Toplam<br>Sevk</th><th class="h">Kalan<br>Bakiye</th>';
+  const body=list.map(a=>'<tr><td class="first">'+tkkEsc(a.stok)+'</td>'+months.map(i=>a.m[i]).map(x=>`<td>${tkkFmt(x.s)}</td><td>${tkkFmt(x.v)}</td><td>${tkkFmt(x.b)}</td>`).join('')+`<td class="tot">${tkkFmtTot(a.ts)}</td><td class="tot">${tkkFmtTot(a.tv)}</td><td class="tot">${tkkFmtTot(a.tb)}</td></tr>`).join('');
+  const gt='<tr class="gt"><td class="first" style="background:#F8CBAD;color:#c00000">Genel Toplam</td>'+months.map(i=>G.m[i]).map(x=>`<td>${tkkFmt(x.s)}</td><td>${tkkFmt(x.v)}</td><td>${tkkFmt(x.b)}</td>`).join('')+`<td>${tkkFmt(G.ts)}</td><td>${tkkFmt(G.tv)}</td><td>${tkkFmt(G.tb)}</td></tr>`;
+  const oran='<tr class="oran"><td class="first" style="background:#DDEBF7;text-align:center">SEVK ORANI</td>'+months.map(i=>G.m[i]).map(x=>`<td colspan="3">${tkkPct(x.v,x.s)}</td>`).join('')+`<td colspan="3">${tkkPct(G.tv,G.ts)}</td></tr>`;
+  host.innerHTML=`<div class="tkk-wrap"><table class="tkk-sevk-table"><thead><tr><th class="tkk-title" colspan="${months.length*3+4}">${tkkEsc(title)}</th></tr><tr>${head}</tr></thead><tbody>${body}${gt}${oran}</tbody></table></div>`+(currentUser==='satis'?renderTkkComparison(rows,donem):'');
 }
 
 function renderTkkSevkPage(){
   const root=document.getElementById('tkkPageContent'); if(!root) return;
-  const prev=(document.getElementById('tkkSevkBirlik')||{}).value||'';
-  const birlikler=[...new Set(tkkSevkRows.map(r=>r.birlik).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'tr'));
   const status=tkkSevkBusy?'Sayfa2 yükleniyor…':(tkkSevkAt?'Son güncelleme: '+new Date(tkkSevkAt).toLocaleString('tr-TR'):'');
   root.innerHTML=`<div class="budget-page-head"><div><div class="budget-page-title">📦 TKK Sipariş Sevk Bakiye</div><div class="budget-page-subtitle">Canlı veri kaynağı: Google Sheets → Sayfa2 (otomatik senkronizasyon)</div></div><button class="btn btn-sm btn-secondary" id="tkkSevkRefresh">↻ Şimdi güncelle</button></div>`+
-    `<div class="tkk-controls"><label for="tkkSevkBirlik">TKK Bölge Birliği</label><select id="tkkSevkBirlik"><option value="">Tümü</option>${birlikler.map(b=>`<option value="${tkkEsc(b)}"${b===prev?' selected':''}>${tkkEsc(b)}</option>`).join('')}</select><span class="tkk-status" id="tkkSevkStatus">${status || 'Google Sheets bağlantısı hazır'}</span></div>`+
+    `<div class="tkk-controls">`+
+      `<div class="tkk-f"><label for="tkkFDonem">Dönem</label><select id="tkkFDonem"></select></div>`+
+      `<div class="tkk-f"><label for="tkkSevkBirlik">TKK Bölge Birliği</label><select id="tkkSevkBirlik"></select></div>`+
+      `<div class="tkk-f"><label for="tkkFUrun">Ürün</label><select id="tkkFUrun"></select></div>`+
+      `<button type="button" class="btn btn-sm btn-secondary" id="tkkFClear">Filtreleri temizle</button>`+
+      `<label class="btn btn-sm btn-secondary tkk-file">📂 Dosyadan yükle<input type="file" id="tkkSevkFileInput" accept=".csv,.xlsx" hidden></label>`+
+      `<span class="tkk-status" id="tkkSevkStatus">${status || 'Google Sheets bağlantısı hazır'}</span></div>`+
+    (tkkSevkRows.length&&(!tkkSevkCols.donem||!tkkSevkCols.orig)?`<div class="tkk-error">Sayfa2'de şu sütun bulunamadı: ${[!tkkSevkCols.donem&&'Dönem',!tkkSevkCols.orig&&'Orijinal Talep Miktarı'].filter(Boolean).join(', ')}</div>`:'')+
     `<div id="tkkSevkTableHost"></div>`;
-  document.getElementById('tkkSevkBirlik').onchange=renderTkkSevkTable;
+  tkkFillFilters();
+  [['tkkFDonem','donem'],['tkkSevkBirlik','birlik'],['tkkFUrun','stok']].forEach(([id,key])=>{
+    document.getElementById(id).onchange=e=>{ tkkFilter[key]=e.target.value; tkkFillFilters(); renderTkkSevkTable(); };
+  });
+  document.getElementById('tkkSevkFileInput').onchange=e=>loadTkkSevkFile(e.target.files[0]);
+  document.getElementById('tkkFClear').onclick=()=>{ tkkFilter={donem:'',birlik:'',stok:''}; tkkFillFilters(); renderTkkSevkTable(); };
   document.getElementById('tkkSevkRefresh').onclick=()=>loadTkkSevk(true);
   renderTkkSevkTable();
 }
