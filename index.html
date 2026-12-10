@@ -269,6 +269,23 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
 .tkk-fullscreen-body th,.tkk-fullscreen-body td{padding:9px 11px}
 @media(max-width:700px){.tkk-fullscreen{padding:4px}.tkk-fullscreen-head{padding:8px}.tkk-fullscreen-title{font-size:13px}.tkk-fullscreen-body{padding:4px}}
 </style>
+<style>
+.donem-card{grid-column:1/-1;min-width:0;background:#fff;color:#1f2937;border:1px solid #e5e7eb;border-radius:12px;padding:16px}
+.donem-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.donem-head h3{margin:0}
+.donem-btns button{border:1px solid #c62828;background:#fff;color:#c62828;padding:6px 12px;border-radius:6px;margin-left:4px;cursor:pointer}
+.donem-btns button.on{background:#c62828;color:#fff}
+.donem-wrap{overflow-x:auto}
+.donem-table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+.donem-table th,.donem-table td{border:1px solid #e5e7eb;padding:6px 8px;text-align:right}
+.donem-table th{background:#f3f4f6;text-align:center}
+.donem-table td:first-child{text-align:left}
+.donem-not{font-size:11px;color:#667085;margin-top:6px}
+.donem-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:14px}
+.donem-charts h4{margin:0 0 6px}
+.donem-chart{height:360px}
+@media(max-width:900px){.donem-charts{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
 <div id="loginView">
@@ -427,6 +444,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
         <div class="chart-card"><div class="chart-title">Seçili Yılların Özeti</div><div class="chart-wrap" id="chartOzet" style="height:300px;overflow:auto;font-size:13px"></div></div>
       </div>
       <div class="chart-card">
+<div id="donemAnaliz" class="donem-card" style="margin-bottom:16px"></div>
 <div class="chart-card manager-compare-card" style="grid-column:1 / -1; margin-bottom:16px;">
   <div class="chart-title">Satış Yöneticileri</div>
   <div class="chart-subtitle">Seçilen bölgeye göre kümülatif satış karşılaştırması</div>
@@ -1029,7 +1047,8 @@ function initMultiSelects(){
     const search=box.querySelector('.multi-select-search');
     function refresh(){
       const selected=getSelectedValues(id);
-      const values=Array.from(sel.options).map(o=>o.value);
+      const sonda=v=>{const s=String(v).replace(/[İIı]/g,'i').toLowerCase(); return s.includes('ihracat')?1:/yurt ?içi|yurt ?ici/.test(s)?2:0;};
+      const values=Array.from(sel.options).map(o=>o.value).sort((a,b)=>sonda(a)-sonda(b));
       opts.innerHTML=values.map((v,i)=>`<label class="multi-option"><input type="checkbox" value="${String(v).replace(/"/g,'&quot;')}" ${selected.includes(v)?'checked':''}><span>${v}</span></label>`).join('');
       btn.textContent=selected.length===0?'Tümü':(selected.length===1?selected[0]:`${selected.length} seçildi`);
     }
@@ -1249,6 +1268,51 @@ function updateCariOptions(){
   refreshMultiSelect('fCari');
 }
 
+/* ===== DÖNEM ANALİZİ (YILLARA GÖRE) ===== */
+function donemSec(q){
+  const el=document.getElementById('fDonem');
+  Array.from(el.options).forEach(o=>{ const k=o.value.slice(0,2); if(!q) o.selected=false; else if(k===q) o.selected=!o.selected; });
+  refreshMultiSelect('fDonem'); renderDashboard();
+}
+function drawDonemAnaliz(){
+  const host=document.getElementById('donemAnaliz'); if(!host) return;
+  const years=getSelectedYearsAll(), match=buildRowMatcher();
+  const secili=Array.from(document.getElementById('fDonem').selectedOptions).map(o=>o.value.slice(0,2));
+  const qs=secili.length?Object.keys(QUARTER_MONTHS).filter(q=>secili.includes(q)):Object.keys(QUARTER_MONTHS);
+  const A={}; years.forEach(y=>{A[y]={}; qs.forEach(q=>A[y][q]={b:0,s:0,ay:new Set()});});
+  data.forEach(r=>{
+    const y=String(r['Yıl']??'').trim(); if(!A[y]||!match(r)) return;
+    const ay=normAy(r['Ay']), q=qs.find(k=>QUARTER_MONTHS[k].includes(ay)); if(!q) return;
+    const c=A[y][q], s=Number(r['Satış'])||0;
+    c.b+=Number(r['Bütçe'])||0; c.s+=s; if(s) c.ay.add(ay);
+  });
+  const top=y=>qs.reduce((a,q)=>({b:a.b+A[y][q].b,s:a.s+A[y][q].s}),{b:0,s:0});
+  const yuzde=(a,b)=>b?'%'+fmt1(a/b*100):'-';
+  const fark=(a,b)=>{ if(!b) return '<td>-</td>'; const p=(a/b-1)*100; return `<td class="${p>=0?'budget-positive':'budget-negative'}">${p>=0?'▲':'▼'} %${fmt1(Math.abs(p))}</td>`; };
+  const huc=c=>`<td>${fmt(c.b)}</td><td>${fmt(c.s)}</td><td>${yuzde(c.s,c.b)}</td>`;
+  const satir=(ad,get)=>`<tr><td>${ad}</td>${years.map((y,i)=>huc(get(y))+(i?fark(get(y).s,get(years[i-1]).s):'')).join('')}</tr>`;
+  const bas1=years.map((y,i)=>`<th colspan="${i?4:3}">${y}</th>`).join('');
+  const bas2=years.map((y,i)=>'<th>Bütçe</th><th>Satış</th><th>Gerç.</th>'+(i?`<th>${years[i-1]}’e göre</th>`:'')).join('');
+  const btn=Object.keys(QUARTER_MONTHS).map(q=>`<button type="button" class="${secili.includes(q)?'on':''}" onclick="donemSec('${q}')">${q}</button>`).join('')+`<button type="button" class="${secili.length?'':'on'}" onclick="donemSec('')">Tüm yıl</button>`;
+  host.innerHTML=`<div class="donem-head"><h3>📆 Yıllara Göre Dönem Analizi</h3><div class="donem-btns">${btn}</div></div>
+  <div class="donem-wrap"><table class="donem-table"><thead><tr><th rowspan="2">Dönem</th>${bas1}</tr><tr>${bas2}</tr></thead><tbody>
+  ${qs.map(q=>satir(q+' ('+QUARTER_MONTHS[q].map(a=>AYLAR.find(x=>normAy(x)===a).slice(0,3)).join('-')+')',y=>A[y][q])).join('')}
+  ${satir('<b>Toplam</b>',top)}</tbody></table></div>
+  <div class="donem-charts"><div><h4>Satış Miktarı</h4><div id="chartDonem" class="donem-chart"></div></div><div><h4>Bütçe Gerçekleşme %</h4><div id="chartDonemYuzde" class="donem-chart"></div></div></div>`;
+  const ciz=(id,veri,yaz)=>{
+    const el=document.getElementById(id), eski=echarts.getInstanceByDom(el); if(eski) eski.dispose();
+    echarts.init(el).setOption({tooltip:{trigger:'axis',valueFormatter:yaz},legend:{top:0},grid:{left:10,right:10,bottom:5,top:75,containLabel:true},
+      xAxis:{type:'category',data:qs},yAxis:{type:'value',axisLabel:{formatter:yaz}},
+      series:years.map(y=>({name:String(y),type:'bar',data:qs.map(q=>veri(A[y][q])),
+        label:{show:true,position:'top',rotate:90,align:'left',verticalAlign:'middle',distance:6,fontSize:11,formatter:p=>p.value?yaz(p.value):''}}))});
+  };
+  ciz('chartDonem',c=>Math.round(c.s),v=>fmt(v));
+  ciz('chartDonemYuzde',c=>c.b?+(c.s/c.b*100).toFixed(1):0,v=>'%'+fmt1(v));
+  setTimeout(donemBoyutla,100);
+}
+function donemBoyutla(){['chartDonem','chartDonemYuzde'].forEach(id=>{const el=document.getElementById(id);const c=el&&echarts.getInstanceByDom(el);if(c)c.resize();});}
+window.addEventListener('resize',donemBoyutla);
+
 function renderDashboard() {
   syncComparisonYearsFromFilter(false);
   updateProductOptions();
@@ -1264,6 +1328,7 @@ function renderDashboard() {
   drawTKKCompare();
   renderDetailTable(filtered);
   drawYoneticiKarsilastirma();
+  drawDonemAnaliz();
   setTimeout(()=>{['chartYillik','chartAylik','chartUrunGrup','chartOzet','chartTKK'].forEach(id=>{const el=document.getElementById(id);const e=el&&echarts.getInstanceByDom(el);if(e)e.resize();});},0);
 }
 
@@ -2124,7 +2189,7 @@ if(!window.__sortDelegated){
       modal.dataset.chart='html';
     }
   }
-  document.addEventListener('click',e=>{const budgetCard=e.target.closest('.budget-list-card');if(budgetCard&&!e.target.closest('table')&&!e.target.closest('button')&&!e.target.closest('select')){openChart(budgetCard,true);return;}const card=e.target.closest('.chart-card');if(card&&card.querySelector('.chart-wrap')&&!e.target.closest('table')&&!e.target.closest('button')&&!e.target.closest('select'))openChart(card);const modal=document.getElementById('chartModal');if(e.target===modal||e.target.closest('.chart-modal-close')){modal.classList.remove('open');modal.setAttribute('aria-hidden','true');const target=document.getElementById('chartModalChart');const inst=echarts.getInstanceByDom(target);if(inst)inst.dispose();}});
+  document.addEventListener('click',e=>{if(e.target.closest('#donemAnaliz'))return;const budgetCard=e.target.closest('.budget-list-card');if(budgetCard&&!e.target.closest('table')&&!e.target.closest('button')&&!e.target.closest('select')){openChart(budgetCard,true);return;}const card=e.target.closest('.chart-card');if(card&&card.querySelector('.chart-wrap')&&!e.target.closest('table')&&!e.target.closest('button')&&!e.target.closest('select'))openChart(card);const modal=document.getElementById('chartModal');if(e.target===modal||e.target.closest('.chart-modal-close')){modal.classList.remove('open');modal.setAttribute('aria-hidden','true');const target=document.getElementById('chartModalChart');const inst=echarts.getInstanceByDom(target);if(inst)inst.dispose();}});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){const modal=document.getElementById('chartModal');if(modal){modal.classList.remove('open');modal.setAttribute('aria-hidden','true');const target=document.getElementById('chartModalChart');const inst=echarts.getInstanceByDom(target);if(inst)inst.dispose();}}});
 })();
 </script>
