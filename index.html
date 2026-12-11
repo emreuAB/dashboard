@@ -2283,9 +2283,9 @@ function renderSalesBalancePage(){
     const key=grup+'||'+ad;
     if(!groups[key]) groups[key]={grup,ad,b:0,siparis:0,sevk:0,bakiye:0};
     groups[key].b += Number(r['Bütçe'])||0;
-    groups[key].siparis += Number(r['Sipariş'] ?? r['SİPARİŞ'] ?? r['Siparis'] ?? r['SIPARIS'])||0;
     groups[key].sevk += Number(r['Satış'] ?? r['SEVK'] ?? r['Sevkiyat'])||0;
     groups[key].bakiye += Number(r['Bakiye'] ?? r['BAKİYE'] ?? r['BAKIYE'])||0;
+    groups[key].siparis = groups[key].sevk + groups[key].bakiye; /* SİPARİŞ = SEVK + BAKİYE */
   });
   const list=Object.values(groups).sort((a,b)=>a.grup.localeCompare(b.grup,'tr')||a.ad.localeCompare(b.ad,'tr'));
   currentSalesBalanceExport=list;
