@@ -3900,11 +3900,12 @@ function tkkFilteredRows(){
   const f=tkkFilter;
   return tkkSevkRows.filter(r=>(!f.donem||r.donem===f.donem)&&(!f.birlik||r.birlik===f.birlik)&&(!f.stok||r.stok===f.stok));
 }
-/* Sonbahar: Temmuz–Aralık, İlkbahar: Ocak–Haziran. Sayfada o aylar yoksa mevcut aylar gösterilir. */
+/* Sonbahar: Temmuz–Aralık, İlkbahar: Ocak–Haziran. Sayfada sütun olmasa da dönemin 6 ayı her zaman gösterilir (eksik aylar 0). */
 function tkkVisibleMonths(){
-  const all=tkkSevkCols.months, d=tkkFilter.donem;
-  const own=all.filter(i=>d==='Sonbahar'?i>=6:d==='İlkbahar'?i<6:true);
-  return own.length?own:all;
+  const d=tkkFilter.donem;
+  if(d==='Sonbahar') return [6,7,8,9,10,11];
+  if(d==='İlkbahar') return [0,1,2,3,4,5];
+  return tkkSevkCols.months;
 }
 function tkkFillFilters(){
   const uniq=a=>[...new Set(a.filter(Boolean))].sort((x,y)=>x.localeCompare(y,'tr'));
