@@ -367,7 +367,9 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
           <button class="btn btn-sm btn-secondary" onclick="renderBudgetRealizationPage()">↻ Yenile</button>
         </div>
         <div class="budget-kpi-grid" id="budgetKpiGrid"></div>
+        <div class="budget-list-card"><div id="budgetKanalPage"></div></div>
         <div class="budget-list-card"><div id="budgetRegionPage"></div></div>
+        <div class="budget-list-card"><div id="budgetTkkPage"></div></div>
         <div class="budget-list-card"><div id="budgetProductPage"></div></div>
         <div class="budget-list-card"><div id="budgetManagerPage"></div></div>
         <div class="budget-list-card"><div id="budgetIlPage"></div></div>
@@ -383,6 +385,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
         </div>
         <div class="budget-kpi-grid" id="balanceKpiGrid"></div>
         <div class="budget-list-card"><div id="balanceReportPage"></div></div>
+        <div class="budget-list-card"><div id="balanceKanalPage"></div></div>
       </div>
       <div id="consumptionPageContent" class="hidden">
         <div class="budget-page-head">
@@ -414,6 +417,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
         <div class="budget-list-card"><div id="consumptionRegionPage"></div></div>
         <div class="budget-list-card"><div id="consumptionTkkPage"></div></div>
         <div class="budget-list-card"><div id="consumptionIlPage"></div></div>
+        <div class="budget-list-card"><div id="consumptionKanalPage"></div></div>
       </div>
       <div id="livePageContent" class="hidden">
         <div class="budget-page-head">
@@ -451,6 +455,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
   <div id="yoneticiKarsilastirma" class="manager-compare-table-wrap"></div>
   <div id="urunAdiKarsilastirma" class="manager-compare-table-wrap" style="margin-top:22px;"></div>
   <div id="ilKarsilastirma" class="manager-compare-table-wrap" style="margin-top:22px;"></div>
+  <div id="kanalKarsilastirma" class="manager-compare-table-wrap" style="margin-top:22px;"></div>
 </div>
 <div class="chart-title">Detaylı Veri Tablosu</div><div class="table-wrap" style="max-height:420px;overflow-y:auto;"><table id="detailTable"><thead></thead><tbody></tbody></table></div></div>
     </div>
@@ -2164,11 +2169,12 @@ if(!window.__sortDelegated){
     const table=el.querySelector('table'); if(table&&typeof makeSortableTable==='function')makeSortableTable(table);
   }
   window.drawUrunAdiKarsilastirma=function(){const ys=yearsSelected();const rows=filterRowsForTables(ys);makeCompareTable(document.getElementById('urunAdiKarsilastirma'),'Ürün Adları','Ürün Adı',ys,rows);};
+  window.drawKanalKarsilastirma=function(){const ys=yearsSelected();const rows=filterRowsForTables(ys);makeCompareTable(document.getElementById('kanalKarsilastirma'),'Dağıtım Kanalı','Dağıtım Kanalı',ys,rows);};
   window.drawIlKarsilastirma=function(){const ys=yearsSelected();const rows=filterRowsForTables(ys);makeCompareTable(document.getElementById('ilKarsilastirma'),'İller','İl',ys,rows);};
   window.drawYoneticiKarsilastirma=function(){const ys=yearsSelected();const rows=filterRowsForTables(ys);makeCompareTable(document.getElementById('yoneticiKarsilastirma'),'Satış Yöneticileri','Yönetici',ys,rows);};
   const oldRender=window.renderDashboard;
   if(typeof oldRender==='function'){
-    window.renderDashboard=function(){const r=oldRender.apply(this,arguments);setTimeout(()=>{drawYoneticiKarsilastirma();drawUrunAdiKarsilastirma();drawIlKarsilastirma();const bp=document.getElementById('budgetPageContent'),sp=document.getElementById('balancePageContent');if(bp&&!bp.classList.contains('hidden')&&typeof renderBudgetRealizationPage==='function')renderBudgetRealizationPage();if(sp&&!sp.classList.contains('hidden')&&typeof renderSalesBalancePage==='function')renderSalesBalancePage();const cp=document.getElementById('consumptionPageContent');if(cp&&!cp.classList.contains('hidden'))renderConsumptionPage();},0);return r;};
+    window.renderDashboard=function(){const r=oldRender.apply(this,arguments);setTimeout(()=>{drawYoneticiKarsilastirma();drawUrunAdiKarsilastirma();drawIlKarsilastirma();drawKanalKarsilastirma();const bp=document.getElementById('budgetPageContent'),sp=document.getElementById('balancePageContent');if(bp&&!bp.classList.contains('hidden')&&typeof renderBudgetRealizationPage==='function')renderBudgetRealizationPage();if(sp&&!sp.classList.contains('hidden')&&typeof renderSalesBalancePage==='function')renderSalesBalancePage();const cp=document.getElementById('consumptionPageContent');if(cp&&!cp.classList.contains('hidden'))renderConsumptionPage();},0);return r;};
   }
   function openChart(card,isBudgetCard=false){
     const wrap=card.querySelector('.chart-wrap');
@@ -2234,7 +2240,9 @@ function renderBudgetRealizationPage(){
   document.getElementById('budgetFilterInfo').textContent=`${years.join(' • ')} | Filtrelenen kayıt: ${fmt(rows.length)}`;
   const totals=years.map(y=>{const rs=rows.filter(r=>String(r['Yıl']).trim()===y);const b=rs.reduce((a,r)=>a+(Number(r['Bütçe'])||0),0),s=rs.reduce((a,r)=>a+(Number(r['Satış'])||0),0);return {y,b,s,p:b?s/b*100:0}});
   document.getElementById('budgetKpiGrid').innerHTML=totals.map(t=>`<div class="kpi"><div class="kpi-label">${t.y} BÜTÇE</div><div class="kpi-value">${fmt(t.b)}</div><div class="kpi-sub">GERÇEKLEŞME: ${fmt(t.s)} — %${fmt1(t.p)}</div></div>`).join('');
+  budgetTable('budgetKanalPage','Dağıtım Kanalı','Dağıtım Kanalı',rows,years);
   budgetTable('budgetRegionPage','Bölgeler','Bölge',rows,years);
+  budgetTable('budgetTkkPage','TKK Bölge','TKK Bölge',rows,years);
   budgetTable('budgetProductPage','Ürün Adları','Ürün Adı',rows,years);
   budgetTable('budgetManagerPage','Satış Yöneticileri','Yönetici',rows,years);
   budgetTable('budgetIlPage','İller','İl',rows,years);
@@ -2295,6 +2303,18 @@ function renderSalesBalancePage(){
   const el=document.getElementById('balanceReportPage');
   el.innerHTML=`<div class="budget-list-title">Satış Bakiye Raporu</div><div class="budget-list-subtitle">Ürün grubu ve ürün adına göre bütçe, sipariş, sevk ve bakiye</div><table class="budget-table"><thead><tr><th>Ürün Grubu</th><th>Ürün Adı</th><th>Bütçe</th><th>Sipariş</th><th>Sipariş / Bütçe</th><th>Sevk</th><th>Sevk / Bütçe</th><th>Bakiye</th></tr></thead><tbody>${list.map(x=>`<tr><td>${x.grup}</td><td>${x.ad}</td><td>${fmt(x.b)}</td><td>${fmt(x.siparis)}</td><td class="${x.b&&x.siparis/x.b>=1?'budget-positive':'budget-negative'}">%${fmt1(x.b?x.siparis/x.b*100:0)}</td><td>${fmt(x.sevk)}</td><td class="${x.b&&x.sevk/x.b>=1?'budget-positive':'budget-negative'}">%${fmt1(x.b?x.sevk/x.b*100:0)}</td><td class="${x.bakiye>=0?'budget-positive':'budget-negative'}">${fmt(x.bakiye)}</td></tr>`).join('')||'<tr><td colspan="8" style="text-align:center;color:#98a2b3">Veri bulunamadı.</td></tr>'}<tr class="budget-total"><td colspan="2">TOPLAM</td><td>${fmt(tb)}</td><td>${fmt(tsp)}</td><td class="${tb&&tsp/tb*100>=100?'budget-positive':'budget-negative'}">%${fmt1(tb?tsp/tb*100:0)}</td><td>${fmt(ts)}</td><td class="${ratio(tb)>=100?'budget-positive':'budget-negative'}">%${fmt1(ratio(tb))}</td><td>${fmt(tba)}</td></tr></tbody></table>`;
   if(typeof makeSortableTable==='function') makeSortableTable(el.querySelector('table'));
+  /* Dağıtım Kanalı bazında bakiye tablosu */
+  const kg={};
+  rows.forEach(r=>{
+    const k=String(r['Dağıtım Kanalı']??'').trim()||'Belirtilmemiş';
+    const g=kg[k]||(kg[k]={k,b:0,sevk:0,bakiye:0});
+    g.b+=Number(r['Bütçe'])||0; g.sevk+=Number(r['Satış'])||0; g.bakiye+=Number(r['Bakiye'])||0;
+  });
+  const kl=Object.values(kg).map(x=>({...x,siparis:x.sevk+x.bakiye})).sort((a,b)=>b.sevk-a.sevk);
+  const pc=(v,b)=>`<td class="${b&&v/b>=1?'budget-positive':'budget-negative'}">%${fmt1(b?v/b*100:0)}</td>`;
+  const kEl=document.getElementById('balanceKanalPage');
+  if(kEl) kEl.innerHTML=`<div class="budget-list-title">Dağıtım Kanalı</div><div class="budget-list-subtitle">Dağıtım kanalına göre bütçe, sipariş, sevk ve bakiye</div><table class="budget-table"><thead><tr><th>Dağıtım Kanalı</th><th>Bütçe</th><th>Sipariş</th><th>Sipariş / Bütçe</th><th>Sevk</th><th>Sevk / Bütçe</th><th>Bakiye</th></tr></thead><tbody>${kl.map(x=>`<tr><td>${x.k}</td><td>${fmt(x.b)}</td><td>${fmt(x.siparis)}</td>${pc(x.siparis,x.b)}<td>${fmt(x.sevk)}</td>${pc(x.sevk,x.b)}<td class="${x.bakiye>=0?'budget-positive':'budget-negative'}">${fmt(x.bakiye)}</td></tr>`).join('')||'<tr><td colspan="7" style="text-align:center;color:#98a2b3">Veri bulunamadı.</td></tr>'}<tr class="budget-total"><td>TOPLAM</td><td>${fmt(tb)}</td><td>${fmt(tsp)}</td>${pc(tsp,tb)}<td>${fmt(ts)}</td>${pc(ts,tb)}<td>${fmt(tba)}</td></tr></tbody></table>`;
+  if(kEl&&typeof makeSortableTable==='function') makeSortableTable(kEl.querySelector('table'));
 }
 function showSalesBalancePage(){
   document.querySelector('#dashboardContent > #kpiArea').classList.add('hidden');
@@ -2727,7 +2747,7 @@ window.addEventListener('resize', () => {
 });
 function renderConsumptionPage(){
   const grid=document.getElementById('consumptionKpiGrid');
-  const ids=['consumptionRegionPage','consumptionTkkPage','consumptionIlPage'];
+  const ids=['consumptionRegionPage','consumptionTkkPage','consumptionIlPage','consumptionKanalPage'];
   const info=document.getElementById('consumptionFilterInfo');
   if(!data.length){ grid.innerHTML=''; ids.forEach(i=>document.getElementById(i).innerHTML=''); info.textContent='Veri yüklenmemiş.'; return; }
   if(!consumptionHasData()){
@@ -2769,6 +2789,7 @@ renderConsumptionTurkeyMap(baseRows);
   consumptionTable('consumptionRegionPage','Bölgeler','Bölge',rows,years);
   consumptionTable('consumptionTkkPage','TKK Bölgeler','TKK Bölge',rows,years);
   consumptionTable('consumptionIlPage','İller','İl',rows,years);
+  consumptionTable('consumptionKanalPage','Dağıtım Kanalı','Dağıtım Kanalı',rows,years);
 }
 function showConsumptionPage(){
   setConsumptionFilterMode(true);
@@ -4364,6 +4385,43 @@ function hideTkkPage(){
   window.doLogin=async function(){ const r=await origLogin.apply(this,arguments); hidePage(); return r; };
   window.addEventListener('resize',()=>{ const c=$('mktChart')&&window.echarts&&echarts.getInstanceByDom($('mktChart')); if(c) c.resize(); });
   setInterval(()=>{ if(!page.classList.contains('hidden')&&document.visibilityState==='visible') load(false); },REFRESH_MS);
+})();
+</script>
+<style id="frz-style">
+.frz{position:sticky;left:0;z-index:4;box-shadow:inset -1px 0 0 #e5e7eb;max-width:240px;overflow-wrap:anywhere}
+th.frz{z-index:6}
+.budget-list-card:has(>div>.budget-table){padding-left:0;padding-right:0}
+.budget-list-card:has(>div>.budget-table) .budget-list-title,.budget-list-card:has(>div>.budget-table) .budget-list-subtitle{padding:0 18px}
+@media print{.frz{position:static!important;box-shadow:none}}
+</style>
+<script id="frz-script">
+/* Tüm tablolarda ilk sütun (rowspan/colspan hesaba katılarak) yatay kaydırmada sabit kalır. */
+(function(){
+  const seffaf=c=>!c||c==='transparent'||/rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0\s*\)/.test(c);
+  function isaretle(t){
+    const occ=[];
+    [...t.rows].forEach((tr,ri)=>{
+      occ[ri]=occ[ri]||new Set(); let col=0;
+      [...tr.cells].forEach(c=>{
+        while(occ[ri].has(col)) col++;
+        if(col===0){
+          if(!c.classList.contains('frz')){
+            c.classList.add('frz');
+            const cs=getComputedStyle(c);
+            let bg=cs.backgroundColor; if(seffaf(bg)) bg=getComputedStyle(tr).backgroundColor;
+            if(seffaf(bg)) bg=c.tagName==='TH'?'#f7f8fa':'#fff';
+            c.style.backgroundColor=bg;
+          }
+        } else if(c.classList.contains('frz')) c.classList.remove('frz');
+        for(let r=0;r<c.rowSpan;r++){ occ[ri+r]=occ[ri+r]||new Set(); for(let k=0;k<c.colSpan;k++) occ[ri+r].add(col+k); }
+        col+=c.colSpan;
+      });
+    });
+  }
+  let bekliyor=false;
+  function tara(){ bekliyor=false; document.querySelectorAll('table').forEach(t=>{ if(t.rows.length>1||t.rows[0]?.cells.length>1) isaretle(t); }); }
+  new MutationObserver(()=>{ if(!bekliyor){ bekliyor=true; requestAnimationFrame(tara); } }).observe(document.body,{childList:true,subtree:true});
+  tara();
 })();
 </script>
 </body>
