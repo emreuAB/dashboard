@@ -4,7 +4,7 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Satış Analiz Dashboard - Bölge ve Tablo Güncellemeleri</title>
+<title>Satış Analiz Dashboard - Gübretaş</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{--bg:#f4f6f8;--card:#fff;--text:#172033;--muted:#7b8494;--border:#e7ebf0;--blue:#3b82f6;--green:#16b364;--red:#ef4444;--orange:#f59e0b;--shadow:0 3px 16px rgba(15,23,42,.06)}
@@ -27,7 +27,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
 .multi-option{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:7px;font-size:12px;cursor:pointer}
 .multi-option:hover{background:#f4f6f8}
 .multi-option input{accent-color:#17212d}
-.multi-select-actions{display:flex;gap:5px;padding:5px 2px 2px;border-top:1px solid #eef1f4;margin-top:4px}
+.multi-select-actions{display:flex;gap:5px;padding:0 0 6px}
+.multi-select-head{position:sticky;top:-6px;z-index:5;background:#fff;margin:-6px -6px 4px;padding:6px 6px 0;border-bottom:1px solid #eef1f4}
 .multi-select-actions button{flex:1;border:1px solid #e1e5ea;background:#fafafa;border-radius:6px;padding:5px;font-size:11px;cursor:pointer}
 .summary-table-wrap{width:100%;overflow:auto}
 .summary-table-wrap table{min-width:650px}
@@ -286,6 +287,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
 .donem-chart{height:360px}
 @media(max-width:900px){.donem-charts{grid-template-columns:1fr}}
 </style>
+<link rel="icon" type="image/png" sizes="64x64" href="data:image/png;base64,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">
+<link rel="apple-touch-icon" href="data:image/png;base64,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">
 </head>
 <body>
 <div id="loginView">
@@ -310,7 +313,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
         <button class="btn btn-secondary" id="syncBtn" onclick="syncFromSheet({refreshUI:true})">🔄 Google Sheets'ten Veriyi Çek</button>
         <span id="lastSyncInfo" style="font-size:12px;color:#667085;margin-left:12px;"></span>
         <p style="font-size:12px;color:#667085;margin-top:14px;line-height:1.6;"><strong>Veri çekilemiyorsa (Failed to fetch):</strong> Google Sheets'te <em>Dosya → Paylaş → Web'de yayınla</em> ile ilgili sayfayı <strong>CSV</strong> olarak yayınlayıp çıkan bağlantıyı yukarıdaki kutuya yapıştırın; büyük tablolarda en kararlı yöntemdir.<br>Acil yedek: <label style="cursor:pointer;color:#3b82f6;text-decoration:underline;">dosyadan yükle (.xlsx / .csv)<input type="file" id="fallbackFile" accept=".xlsx,.xls,.csv" style="display:none" onchange="syncFromFile(this.files[0]);this.value=''"></label></p>
-        <p style="font-size:12px;color:#aaa;margin-top:18px;">Tablo, <strong>"Bağlantıya sahip herkes görüntüleyebilir"</strong> olarak paylaşılmış olmalıdır. İlk sayfadaki (gid ile belirtilen) sekme okunur.<br>Beklenen 15 başlık:<br><strong>Yıl, Bölge, Ürün, İl, Ay, Yönetici, Bütçe, Satış, Ürün Adı, Ürün Grubu, TKK Bölge, Bakiye, Sipariş, Cari Hesap Adı, Dağıtım Kanalı</strong><br>Ek (opsiyonel) başlıklar:<br><strong>TÜKETİM MİKTARI, KOOPERATİF ADI</strong> (Tüketim Analizi) • <strong>Satış Tarihi</strong> (Anlık Satışlar takvimi, GG.AA.YYYY)</p>
+        <p style="font-size:12px;color:#aaa;margin-top:18px;">Tablo, <strong>"Bağlantıya sahip herkes görüntüleyebilir"</strong> olarak paylaşılmış olmalıdır. İlk sayfadaki (gid ile belirtilen) sekme okunur.<br>Beklenen 15 başlık:<br><strong>Yıl, Bölge, Ürün, İl, Ay, Yönetici, Bütçe, Satış, Ürün Adı, Ürün Grubu, TKK Bölge, Bakiye, Sipariş, Cari Hesap Adı, Dağıtım Kanalı</strong><br>Ek (opsiyonel) başlıklar:<br><strong>TÜKETİM MİKTARI, KOOPERATİF ADI</strong> (Tüketim Analizi) • <strong>Satış Tarihi</strong> (Anlık Sevkler takvimi, GG.AA.YYYY)</p>
       </div>
       <div id="uploadMsg"></div>
       <div id="uploadProgressWrap" class="hidden" style="margin:12px 0 18px;background:#eef1f4;border-radius:10px;overflow:hidden;height:24px;">
@@ -336,7 +339,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
 </div>
 
 <div id="satisView" class="hidden">
-  <div class="topbar"><h1 id="salesTopTitle">📊 Satış Analiz Dashboard</h1><div class="topbar-actions"><span class="user">Satış</span><button id="livePageBtn" class="btn btn-sm" onclick="showLiveSalesPage()">📅 Anlık Satışlar</button><button id="budgetPageBtn" class="btn btn-sm" onclick="showBudgetRealizationPage()">📋 Bütçe Gerçekleşme</button><button id="balancePageBtn" class="btn btn-sm" onclick="showSalesBalancePage()">📊 Satış Bakiye Raporu</button><button id="consumptionPageBtn" class="btn btn-sm" onclick="showConsumptionPage()">🌾 GÜBRETAŞ Tüketim Analizi</button><button id="tkkPageBtn" class="btn btn-sm" onclick="showTkkSevkPage()">📦 TKK Sipariş Sevk Bakiye</button><button class="btn btn-sm" id="pdfExportBtn" onclick="exportDashboardPDF()">📄 PDF olarak indir</button><button class="btn btn-sm btn-secondary" onclick="logout()">Çıkış</button></div></div>
+  <div class="topbar"><h1 id="salesTopTitle">📊 Satış Analiz Dashboard</h1><div class="topbar-actions"><span class="user">Satış</span><button id="livePageBtn" class="btn btn-sm" onclick="showLiveSalesPage()">📅 Anlık Sevkler</button><button id="budgetPageBtn" class="btn btn-sm" onclick="showBudgetRealizationPage()">📋 Bütçe Gerçekleşme</button><button id="balancePageBtn" class="btn btn-sm" onclick="showSalesBalancePage()">📊 Satış Bakiye Raporu</button><button id="consumptionPageBtn" class="btn btn-sm" onclick="showConsumptionPage()">🌾 GÜBRETAŞ Tüketim Analizi</button><button id="tkkPageBtn" class="btn btn-sm" onclick="showTkkSevkPage()">📦 TKK Sipariş Sevk Bakiye</button><button class="btn btn-sm" id="pdfExportBtn" onclick="exportDashboardPDF()">📄 PDF olarak indir</button><button class="btn btn-sm btn-secondary" onclick="logout()">Çıkış</button></div></div>
   <div class="container">
     <div id="noDataBanner" class="no-data-banner hidden"><strong>📭 Henüz veri yüklenmemiş</strong><br>Admin kullanıcısı tarafından veri yüklenmesi gerekmektedir.</div>
     <div id="dashboardContent">
@@ -421,7 +424,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
       <div id="livePageContent" class="hidden">
         <div class="budget-page-head">
           <div>
-            <div class="budget-page-title">📅 Anlık Satışlar</div>
+            <div class="budget-page-title">📅 Anlık Sevkler</div>
             <div id="liveFilterInfo" class="budget-page-subtitle"></div>
           </div>
           <div class="live-nav">
@@ -1055,7 +1058,7 @@ function initMultiSelects(){
     const id=box.dataset.select;
     const sel=document.getElementById(id);
     if(!sel)return;
-    box.innerHTML=`<button type="button" class="multi-select-btn">Tümü</button><div class="multi-select-menu"><input class="multi-select-search" placeholder="Ara..."><div class="multi-options"></div><div class="multi-select-actions"><button type="button" data-action="all">Tümü</button><button type="button" data-action="clear">Temizle</button></div></div>`;
+    box.innerHTML=`<button type="button" class="multi-select-btn">Tümü</button><div class="multi-select-menu"><div class="multi-select-head"><div class="multi-select-actions"><button type="button" data-action="all">Tümü</button><button type="button" data-action="clear">Temizle</button></div><input class="multi-select-search" placeholder="Ara..."></div><div class="multi-options"></div></div>`;
     const btn=box.querySelector('.multi-select-btn');
     const menu=box.querySelector('.multi-select-menu');
     const opts=box.querySelector('.multi-options');
@@ -3036,7 +3039,7 @@ function showLiveSalesPage(){
   document.querySelector('#dashboardContent > .chart-card').classList.add('hidden');
   ['budgetPageContent','balancePageContent','consumptionPageContent'].forEach(id=>document.getElementById(id).classList.add('hidden'));
   document.getElementById('livePageContent').classList.remove('hidden');
-  document.getElementById('salesTopTitle').textContent='📅 Anlık Satışlar';
+  document.getElementById('salesTopTitle').textContent='📅 Anlık Sevkler';
   ['budgetPageBtn','balancePageBtn','consumptionPageBtn'].forEach(id=>document.getElementById(id).classList.add('hidden'));
   const lb=document.getElementById('livePageBtn'); lb.textContent='📊 Dashboard'; lb.onclick=showDashboardPage;
   renderLiveSalesPage();
@@ -3044,7 +3047,7 @@ function showLiveSalesPage(){
 function hideLivePage(){
   setLiveFilterMode(false);
   const lp=document.getElementById('livePageContent'); if(lp) lp.classList.add('hidden');
-  const lb=document.getElementById('livePageBtn'); if(lb){ lb.classList.remove('hidden'); lb.textContent='📅 Anlık Satışlar'; lb.onclick=showLiveSalesPage; }
+  const lb=document.getElementById('livePageBtn'); if(lb){ lb.classList.remove('hidden'); lb.textContent='📅 Anlık Sevkler'; lb.onclick=showLiveSalesPage; }
 }
 ['showBudgetRealizationPage','showSalesBalancePage','showConsumptionPage','showDashboardPage'].forEach(n=>{
   const orig=window[n]; if(typeof orig!=='function') return;
@@ -4194,6 +4197,7 @@ function hideTkkPage(){
 .mkt-ay summary{list-style:none;cursor:pointer;background:#fff;color:#1d2939;border-radius:6px;padding:7px 8px;font-size:13px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mkt-ay summary::-webkit-details-marker{display:none}
 .mkt-ay summary::after{content:" ▾"}
+.mkt-ay>div>label:first-child{position:sticky;top:-6px;z-index:5;background:#fff;border-bottom:1px solid #eef1f4}
 .mkt-ay>div{position:absolute;left:0;top:calc(100% + 4px);z-index:60;background:#fff;border:1px solid #d0d5dd;border-radius:8px;padding:6px;min-width:170px;max-height:300px;overflow:auto;box-shadow:0 8px 20px rgba(16,24,40,.18)}
 .mkt-bar .mkt-ay>div label{display:flex;gap:8px;align-items:center;color:#1d2939;margin:0;padding:5px 6px;font-size:13px;cursor:pointer}
 .mkt-msg{white-space:pre-line;background:#fff;color:#1f2937;border:1px solid #e5e7eb;border-radius:12px;padding:14px;margin-bottom:12px}
@@ -4204,6 +4208,8 @@ function hideTkkPage(){
   const SHEET_ID='1t_SQXnZzJknCXTkuYF4mqCd_WNDzJfi3mlTHQsiM_W0', GID='811714747';
   const STORE='gubretas_mkt_v2', REFRESH_MS=60*60000;
   const AYLAR=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
+  /* Bölge müdürleri: hedef/gerçekleşmeleri diğer tablo, filtre ve grafiklere dahil edilmez; ayrı tabloda gösterilir. */
+  const MUDURLER=[['ABDİN ACAR','GAP - Güneydoğu Anadolu'],['ENDER KOZAL','Karadeniz'],['HAKAN ERMEÇ','İç Anadolu'],['MUHAMMET DAVUT KARA','Doğu Akdeniz'],['İBRAHİM AKBAYIR','Batı Akdeniz'],['İSHAK UYANIK','Ege'],['MURAT YORMAZ','Marmara']].map(([ad,bolge])=>({ad,bolge}));
   let rows=[], at=null, busy=false, error='', ayAcik=false, filter={yil:null,bolge:'',kisi:'',tur:'',ay:[]};
   try{ const o=JSON.parse(localStorage.getItem(STORE)||'null'); if(o&&Array.isArray(o.rows)){ rows=o.rows; at=o.at; } }catch(e){}
 
@@ -4327,6 +4333,19 @@ function hideTkkPage(){
     return `<div class="mkt-card"><h3>Aylık detay</h3><div class="mkt-scroll"><table class="mkt-table"><thead><tr><th>Yıl</th><th>Bölge</th><th>Bölge Sorumlu Çalışan</th><th>Aktivite Tür</th>${ms.map(i=>`<th>${AYLAR[i]}<br>Hedef</th><th>${AYLAR[i]}<br>Gerç.</th>`).join('')}<th>Toplam<br>Hedef</th><th>Toplam<br>Gerç.</th><th>%</th></tr></thead><tbody>${[...map.values()].map(a=>`<tr><td>${esc(a.yil)}</td><td class="t">${esc(a.bolge)}</td><td class="t">${esc(a.kisi)}</td><td class="t">${esc(a.tur)}</td>${cells([a])}</tr>`).join('')}<tr class="sum"><td class="t" colspan="4">GENEL TOPLAM</td>${cells(list)}</tr></tbody></table></div></div>`;
   }
 
+  const mudurOf=r=>MUDURLER.find(m=>adKey(r.kisi).includes(adKey(m.ad)));
+  const bolgeEsles=(x,y)=>{ const a=anahtar(x), b=anahtar(y); return !!a&&!!b&&(a===b||a.includes(b)||b.includes(a)); };
+  function mudurData(ms){
+    if(filter.kisi) return [];
+    const src=rows.length?zenginlestir().filter(r=>mudurOf(r)&&(!filter.yil||r.yil===filter.yil)&&(!filter.tur||r.tur===filter.tur)):[];
+    return MUDURLER.filter(m=>(!currentRegion||bolgeEsles(m.bolge,currentRegion))&&(!filter.bolge||bolgeEsles(m.bolge,filter.bolge)))
+      .map(m=>{ const l=src.filter(r=>mudurOf(r)===m); return {ad:m.ad,bolge:m.bolge,h:sum(l,'h',ms),g:sum(l,'g',ms),var:l.length>0}; }).filter(x=>x.var);
+  }
+  function mudurTable(items){
+    const H=items.reduce((a,x)=>a+x.h,0), G=items.reduce((a,x)=>a+x.g,0);
+    const line=(ad,bolge,h,g,c)=>`<tr class="${c}"><td class="t">${esc(ad)}</td><td class="t">${esc(bolge)}</td><td>${nf(h)}</td><td>${nf(g)}</td><td>${nf(g-h)}</td><td class="${cls(g,h)}">${pct(g,h)}</td></tr>`;
+    return `<div class="mkt-card"><h3>Bölge Müdürleri'ne göre</h3><div class="mkt-scroll"><table class="mkt-table"><thead><tr><th>Bölge Müdürü</th><th>Bölge</th><th>Hedef</th><th>Gerçekleşen</th><th>Fark</th><th>Gerçekleşme</th></tr></thead><tbody>${items.map(x=>line(x.ad,x.bolge,x.h,x.g,'')).join('')}${line('TOPLAM','',H,G,'sum')}</tbody></table></div></div>`;
+  }
   function aySecici(){
     const kutu=(v,ad,on)=>`<label><input type="checkbox" value="${v}"${on?' checked':''}>${ad}</label>`;
     return `<div><label>Ay</label><details class="mkt-ay"${ayAcik?' open':''}><summary>${filter.ay.length?months().map(i=>AYLAR[i]).join(', '):'Tümü'}</summary><div>${kutu('','Tümü',!filter.ay.length)}${AYLAR.map(a=>kutu(a,a,filter.ay.includes(a))).join('')}</div></details></div>`;
@@ -4335,7 +4354,8 @@ function hideTkkPage(){
   function render(){
     const root=$('mktPageContent'); if(!root||root.classList.contains('hidden')) return;
     /* Bölge girişiyle yalnızca o bölgenin kayıtları gösterilir. */
-    const all=zenginlestir().filter(r=>!currentRegion||r.bolgeler.some(b=>anahtar(b)===anahtar(currentRegion))), years=uniq(all.map(r=>r.yil));
+    const hepsi=zenginlestir(), mudurSatirlari=hepsi.filter(mudurOf);
+    const all=hepsi.filter(r=>!mudurOf(r)).filter(r=>!currentRegion||r.bolgeler.some(b=>anahtar(b)===anahtar(currentRegion))), years=uniq(all.map(r=>r.yil));
     if(years.length&&(filter.yil===null||(filter.yil&&!years.includes(filter.yil)))) filter.yil=years[years.length-1];
     const inYear=all.filter(r=>!filter.yil||r.yil===filter.yil);
     const bolgeListe=currentRegion?[currentRegion]:uniq(inYear.flatMap(r=>r.bolgeler));
@@ -4346,7 +4366,7 @@ function hideTkkPage(){
     if(filter.kisi&&!kisiler.includes(filter.kisi)) filter.kisi='';
     if(filter.tur&&!turler.includes(filter.tur)) filter.tur='';
     const list=inBolge.filter(r=>(!filter.kisi||r.kisi===filter.kisi)&&(!filter.tur||r.tur===filter.tur));
-    const ms=months(), H=sum(list,'h',ms), G=sum(list,'g',ms);
+    const ms=months(), H=sum(list,'h',ms), G=sum(list,'g',ms), mItems=mudurData(ms);
     const sel=(key,label,opts)=>`<div><label for="mkt_${key}">${label}</label><select id="mkt_${key}" data-k="${key}">${key==='bolge'&&currentRegion?'':'<option value="">Tümü</option>'}${opts.map(o=>`<option value="${esc(o)}"${o===filter[key]?' selected':''}>${esc(o)}</option>`).join('')}</select></div>`;
     const status=busy?'Sayfa3 yükleniyor…':(at?'Son güncelleme: '+new Date(at).toLocaleString('tr-TR'):'');
     root.innerHTML=`<div class="budget-page-head"><div><div class="budget-page-title">🎯 Pazarlama Hedefleri</div><div class="budget-page-subtitle">Canlı veri kaynağı: Google Sheets → Sayfa3</div></div><div style="display:flex;gap:8px"><button type="button" class="btn btn-sm btn-secondary" id="mktRefresh">↻ Şimdi güncelle</button><label class="btn btn-sm btn-secondary">📂 Dosyadan yükle<input type="file" id="mktFile" accept=".csv,.xlsx" hidden></label></div></div>
@@ -4355,7 +4375,7 @@ function hideTkkPage(){
       ${!list.length?(busy||error?'':'<div class="mkt-msg">Gösterilecek kayıt yok.</div>'):`
       <div class="mkt-kpis"><div class="mkt-kpi"><span>Toplam hedef</span><strong>${nf(H)}</strong></div><div class="mkt-kpi"><span>Gerçekleşen</span><strong>${nf(G)}</strong></div><div class="mkt-kpi"><span>Gerçekleşme oranı</span><strong>${pct(G,H)}</strong></div><div class="mkt-kpi"><span>Kalan</span><strong>${nf(Math.max(H-G,0))}</strong></div></div>
       <div class="mkt-card"><h3>Aylara göre hedef ve gerçekleşen</h3><div id="mktChart" style="height:320px"></div></div>
-      <div class="mkt-grid"><div style="min-width:0">${groupTable('Aktivite türüne göre','Aktivite Tür','tur',list,ms)}${regionTable(list,ms)}</div>${groupTable('Sorumluya göre','Bölge Sorumlu Çalışan','kisi',list,ms)}</div>
+      <div class="mkt-grid"><div style="min-width:0">${groupTable('Aktivite türüne göre','Aktivite Tür','tur',list,ms)}${regionTable(list,ms)}</div>${groupTable('Sorumluya göre','Bölge Sorumlu Çalışan','kisi',list,ms)}${mItems.length?mudurTable(mItems)+'<div class="mkt-card"><h3>Bölge Müdürleri</h3><div id="mktMudurChart" style="height:'+(120+mItems.length*46)+'px"></div></div>':''}</div>
       ${detailTable(list,ms)}`}`;
     root.querySelectorAll('select[data-k]').forEach(s=>s.onchange=()=>{ filter[s.dataset.k]=s.value; render(); });
     const ayKutu=root.querySelector('.mkt-ay');
@@ -4367,13 +4387,25 @@ function hideTkkPage(){
     });
     $('mktRefresh').onclick=()=>load(true);
     $('mktFile').onchange=e=>loadFile(e.target.files[0]);
+    const mel=$('mktMudurChart');
+    if(mel&&window.echarts&&mItems.length){
+      const ml=mItems.slice().reverse();
+      echarts.init(mel).setOption({color:['#98a2b3','#c62828'],legend:{top:0},tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:p=>{
+        const x=ml[p[0].dataIndex]; return `<b>${esc(x.ad)}</b> (${esc(x.bolge)})<br>Hedef: ${nf(x.h)}<br>Gerçekleşen: ${nf(x.g)}<br>Gerçekleşme: <b>${pct(x.g,x.h)}</b>`; }},grid:{left:10,right:60,bottom:5,top:40,containLabel:true},
+        xAxis:{type:'value'},yAxis:{type:'category',data:ml.map(x=>x.ad)},
+        series:[{name:'Hedef',type:'bar',label:{show:true,position:'right',fontSize:11,formatter:p=>nf(p.value)},data:ml.map(x=>x.h)},{name:'Gerçekleşen',type:'bar',label:{show:true,position:'right',fontSize:11,formatter:p=>nf(p.value)},data:ml.map(x=>x.g)}]});
+    }
     const el=$('mktChart');
     if(el&&window.echarts){
       echarts.init(el).setOption({color:['#98a2b3','#c62828'],legend:{top:0},tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:p=>{
         const i=ms[p[0].dataIndex], h=sum(list,'h',[i]), g=sum(list,'g',[i]);
-        return `<b>${AYLAR[i]}</b><br>Hedef: ${nf(h)}<br>Gerçekleşen: ${nf(g)}<br>Gerçekleşme: <b>${pct(g,h)}</b>`; }},grid:{left:10,right:10,bottom:5,top:40,containLabel:true},
+        return `<b>${AYLAR[i]}</b><br>Hedef: ${nf(h)}<br>Gerçekleşen: ${nf(g)}<br>Gerçekleşme: <b>${pct(g,h)}</b>`; }},grid:{left:10,right:10,bottom:5,top:65,containLabel:true},
         xAxis:{type:'category',data:ms.map(i=>AYLAR[i])},yAxis:{type:'value'},
-        series:[{name:'Hedef',type:'bar',label:{show:true,position:'top',fontSize:11,formatter:p=>nf(p.value)},data:ms.map(i=>sum(list,'h',[i]))},{name:'Gerçekleşen',type:'bar',label:{show:true,position:'top',fontSize:11,formatter:p=>nf(p.value)},data:ms.map(i=>sum(list,'g',[i]))}]});
+        series:[{name:'Hedef',type:'bar',label:{show:true,position:'top',fontSize:11,formatter:p=>nf(p.value)},data:ms.map(i=>sum(list,'h',[i]))},{name:'Gerçekleşen',type:'bar',label:{show:true,position:'top',fontSize:11,lineHeight:20,formatter:p=>{const i=ms[p.dataIndex],h=sum(list,'h',[i]),r=h?p.value/h:0;return nf(p.value)+'\n{'+(!h?'pcN':r>=1?'pcG':r>=0.7?'pcM':'pcB')+'|'+pct(p.value,h)+'}';},rich:{
+          pcG:{fontSize:11,fontWeight:'bold',color:'#fff',backgroundColor:'#12a150',borderRadius:10,padding:[3,8,3,8]},
+          pcM:{fontSize:11,fontWeight:'bold',color:'#fff',backgroundColor:'#f79009',borderRadius:10,padding:[3,8,3,8]},
+          pcB:{fontSize:11,fontWeight:'bold',color:'#fff',backgroundColor:'#d92d20',borderRadius:10,padding:[3,8,3,8]},
+          pcN:{fontSize:11,color:'#667085'}}},data:ms.map(i=>sum(list,'g',[i]))}]});
     }
   }
 
@@ -4413,7 +4445,7 @@ function hideTkkPage(){
   page.addEventListener('click',e=>{
     const th=e.target.closest('.mkt-table th'); if(!th) return;
     const table=th.closest('table'), body=table.tBodies[0], col=th.cellIndex;
-    const metin=['Yıl','Bölge','Bölge Sorumlu Çalışan','Aktivite Tür'].includes(th.textContent.trim());
+    const metin=['Yıl','Bölge','Bölge Sorumlu Çalışan','Bölge Müdürü','Aktivite Tür'].includes(th.textContent.trim());
     const dir=th.dataset.dir?-Number(th.dataset.dir):(metin?1:-1);
     table.querySelectorAll('th').forEach(x=>delete x.dataset.dir); th.dataset.dir=dir;
     const list=[...body.rows].filter(r=>!r.classList.contains('sum'));
