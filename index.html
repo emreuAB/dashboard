@@ -4588,7 +4588,8 @@ th.frz{z-index:6}
 /* ===== ANLIK SİPARİŞLER (Google Sheets, gid=822961840) ===== */
 (function(){
   const SHEET_ID='1t_SQXnZzJknCXTkuYF4mqCd_WNDzJfi3mlTHQsiM_W0', GID='822961840';
-  const STORE='gubretas_sip_v1', REFRESH_MS=5*60000;
+  // Başlık değişikliği sonrası eski yerel önbelleği kullanmamak için v2.
+  const STORE='gubretas_sip_v2', REFRESH_MS=5*60000;
   const AYLAR=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
   const GUN=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
   const GUNAD=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
@@ -4606,7 +4607,7 @@ th.frz{z-index:6}
     ['Kooperatif',['kooperatif adı','kooperatif']]
   ];
   const FILTER_DIMS=['Bölge','Yönetici','TKK Bölge','Ürün Grubu','Ürün Adı','İl','Cari Hesap','Dağıtım Kanalı'];
-  const MEASURE_NAMES=['sipariş','sipariş miktarı','sipariş adedi','sipariş tonajı','miktar','satış','sevk','sevk miktarı','bakiye'];
+  const MEASURE_NAMES=['sipariş','sipariş miktarı','sipariş adedi','sipariş tonajı','kalan sipariş miktarı','miktar','satış','sevk','sevk miktarı','bakiye'];
 
   let DB={rows:[],measures:[],dims:[]}, at=null, busy=false, error='';
   let year=null, month=null, sel=new Set(), dimSel='Ürün Adı', measure=0, flt={};
@@ -4659,7 +4660,7 @@ th.frz{z-index:6}
     const iD=(pri.map(p=>h.indexOf(p)).find(i=>i>=0))??dateCols[0];
     const dimCols=DIMS.map(([lab,al])=>[lab,h.findIndex(x=>al.includes(x))]).filter(x=>x[1]>=0);
     let mCols=h.map((x,i)=>MEASURE_NAMES.includes(x)&&i!==iD?i:-1).filter(i=>i>=0);
-    if(!mCols.length) mCols=h.map((x,i)=>/miktar|sipariş|adet|ton/.test(x)&&!/tarih|no$|durum/.test(x)&&i!==iD?i:-1).filter(i=>i>=0);
+    if(!mCols.length) mCols=h.map((x,i)=>/kalan sipariş miktarı|miktar|sipariş|adet|ton/.test(x)&&!/tarih|no$|durum/.test(x)&&i!==iD?i:-1).filter(i=>i>=0);
     if(!mCols.length) throw new Error('Sipariş miktarı sütunu bulunamadı (örn. "Sipariş").\nBulunan başlıklar: '+aoa[hi].filter(c=>String(c??'').trim()).join(', '));
     /* varsayılan ölçü: "sipariş" içeren ilk sütun */
     mCols.sort((a,b)=>(/sipariş/.test(h[b])?1:0)-(/sipariş/.test(h[a])?1:0)||a-b);
