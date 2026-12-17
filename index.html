@@ -4,7 +4,7 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Satış Analiz Dashboard - Bölge ve Tablo Güncellemeleri</title>
+<title>Satış Analiz Dashboard - Gübretaş</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{--bg:#f4f6f8;--card:#fff;--text:#172033;--muted:#7b8494;--border:#e7ebf0;--blue:#3b82f6;--green:#16b364;--red:#ef4444;--orange:#f59e0b;--shadow:0 3px 16px rgba(15,23,42,.06)}
@@ -3731,6 +3731,15 @@ function tkkDonemAdi(v){
   if(/lkbahar/.test(t)) return 'İlkbahar';
   return String(v??'').trim();
 }
+/* Excel/Sheets "10.10.10", "10.5.40", "20.10.20", "16.8.24" gibi ürün adlarını tarih sanıp seri numarasına (40461, 14741, 44124...) çevirebiliyor; adı gün.ay.yıl(2 hane) olarak geri yazar. */
+function tkkStokAdi(v){
+  const dd=(d)=>d.getUTCDate()+'.'+(d.getUTCMonth()+1)+'.'+String(d.getUTCFullYear()%100).padStart(2,'0');
+  if(v instanceof Date&&!isNaN(v)) return dd(new Date(Date.UTC(v.getFullYear(),v.getMonth(),v.getDate())));
+  let s=String(v??'').trim(), m=s.match(/^Date\((\d+),\s*(\d+),\s*(\d+)/);
+  if(m) return dd(new Date(Date.UTC(+m[1],+m[2],+m[3])));
+  if(/^\d{5}(\.0+)?$/.test(s)){ const n=Math.round(+s); if(n>=10000&&n<=60000) return dd(new Date(Date.UTC(1899,11,30)+n*864e5)); }
+  return s;
+}
 /* BBG ürün grupları (stok cinsi → ürün grubu). Listede olmayan stoklar KATI sayılır. */
 const TKK_BBG_GRUP=(()=>{const g={"KOLİ": "ALTINÇEKİRDEK|BALVEREN|BİTKİMİX|BOLÇİÇEK|BOLVEREN|CİTRUS 1|CİTRUS 2|ZEYTİNİM BOLÇİÇEK|ZEYTİNİM BOLTANE", "ORGANOMİNERAL": "NATURACOMP|ORGANO 11.11.11|ORGANO 24.0.0|ORGANO 8.21.0", "SIVI TOZ": "10.10.10|10.30.10|10.5.40|13.0.0 CALSİMAGSİ|16.8.24|16.8.24 MG|18.18.18|18.44.0 FOSFORUM|20.10.20|20.20.20|5.0.13 DERMİN|8.16.24|AMİNOASİT|AMONYUM POLİFOSFAT|BESTGREEN|BESTONİK|BOR8|CALCİFORCE|CLEANPHOS|COMBİ PLUS|CU5|ÇİNKO 5 FORTE|ÇİNKO 5 SIVI|ÇİNKO SÜLFAT|ÇİNKO SÜLFAT 16 GR.|ÇİNKO TOZ FORTE|ÇOTANAK PLUS|DEMİR 6 FORTE|DEMİRCAN|DEZİN|DMPP|EKOFOSFAT|ELEMENTEL KÜKÜRT|FERABLE 13|FERABLE ALFA|FOLİAR EKİN|FORCEFULAMİNO|GF-E STARTER|GF-EARLYFERT|GF-MİX|HUMAS 12|HUMAS 15|HUM-BLACK|İZAMORE|K HUMAT|K SMART|KALSİYUM NİTRAT|KTS|KÜKÜRT D100|LEOLİFE-M 16.0.0|LEOLİFE-M 3.0.23|LEOLİFE-M 5.21.0|LEOLİFE-M 7.7.7|LEOLİFE-M MICRO|MAGNEZYUM NİTRAT|MAGNITRA|MAGSÜL|MAGSÜL PLUS|MANGAN SIVI|MAP|MAP TOZ|MİCRO|MKP|N15 FE|N15 ZN|N-GATE|NİTROFERT|PCA SMART|PEHAWET|PFUL 10.52.10|PFUL 17.7.27|PFUL 18.18.18|PFUL 20.10.20|POLİFOS N|POTAS K|POTAS-K|POTASMAG|POTASYUM NİTRAT|POTASYUM SÜLFAT|POWERFULMAX|POWERSTIM|PZN SMART|RANDIMAN PLUS|RESTFUL AMİNO|RİZOS-FER|SEARİUS|SIVI KÜKÜRT|STARWET|TOPRAKÖZÜ|TRİOFORCE|UAN 32|UAN 32 İE|WETRON|P SMART", "YAVAŞ SALINIMLI": "EFT DAP|EFT PRIZE|EFT RICHNESS|EFT TROPHY|SLOWFERT ASPROFİT|SLOWFERT BESTSTARTER|SLOWFERT SÜPERİNCİ"},m={};Object.entries(g).forEach(([k,v])=>v.split('|').forEach(n=>m[n.toLocaleUpperCase('tr').replace(/\s+/g,' ').trim()]=k));return m;})();
 const tkkBbgGrup=s=>TKK_BBG_GRUP[String(s||'').toLocaleUpperCase('tr').replace(/\s+/g,' ').trim()]||'';
@@ -3755,16 +3764,19 @@ function parseTkkSevkAOA(aoa){
   tkkSevkCols={kir:true,months:TKK_MONTHS.map((m,i)=>(mi[i].s>=0||mi[i].v>=0||mi[i].b>=0)?i:-1).filter(i=>i>=0),donem:iD>=0,orig:iO>=0};
   const val=(row,i)=>i>=0?tkkNum(row[i]):0;
   const has=(row,i)=>i>=0&&row[i]!==''&&row[i]!==undefined&&row[i]!==null;
-  const rows=[];
+  const rows=[]; let sonDonem='', sonBirlik='';
   for(let r=hi+1;r<aoa.length;r++){
     const row=aoa[r]; if(!row) continue;
-    const stok=String(row[iS]??'').trim();
-    const birlik=iB>=0?String(row[iB]??'').trim():'';
+    const stok=tkkStokAdi(row[iS]);
+    /* Birleştirilmiş/yalnızca ilk satırda dolu hücreler: Dönem ve TKK Bölge Birliği boşsa bir üstteki değer kullanılır. */
+    if(iD>=0&&String(row[iD]??'').trim()) sonDonem=tkkDonemAdi(row[iD]);
+    if(iB>=0&&String(row[iB]??'').trim()) sonBirlik=String(row[iB]).trim();
+    const birlik=iB>=0?(String(row[iB]??'').trim()||(stok?sonBirlik:'')):'';
     if(!stok||/^(genel\s*)?toplam$/i.test(stok)||/^(genel\s*)?toplam$/i.test(birlik)) continue;
     const m=mi.map(c=>({s:val(row,c.s),v:val(row,c.v),b:val(row,c.b)}));
     rows.push({
       grup:tkkBbgGrup(stok), kir:iK>=0?(String(row[iK]??'').trim().toLocaleUpperCase('tr').replace(/I/g,'İ')==='KATİ'?'KATI':String(row[iK]??'').trim().toLocaleUpperCase('tr')):(tkkBbgGrup(stok)?'BBG':'KATI'),
-      donem:iD>=0?tkkDonemAdi(row[iD]):'', orig:val(row,iO), bolge:iG>=0?String(row[iG]??'').trim():'',
+      donem:iD>=0?(tkkDonemAdi(row[iD])||sonDonem):'', orig:val(row,iO), bolge:iG>=0?String(row[iG]??'').trim():'',
       birlik, stok, m,
       ts:has(row,iTs)?val(row,iTs):m.reduce((a,x)=>a+x.s,0),
       tv:has(row,iTv)?val(row,iTv):m.reduce((a,x)=>a+x.v,0),
@@ -4218,6 +4230,7 @@ function hideTkkPage(){
 .mkt-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .mkt-scroll{overflow:auto;max-height:480px}
 .mkt-table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
+.mkt-table td.fark-eksi{color:#d92d20;font-weight:700}
 .mkt-table th,.mkt-table td{border:1px solid #e5e7eb;padding:6px 8px;text-align:right;color:#1f2937}
 .mkt-table th{background:#f3f4f6;text-align:center;position:sticky;top:0}
 .mkt-table td.t{text-align:left}
@@ -4350,13 +4363,13 @@ function hideTkkPage(){
   const months=()=>AYLAR.map((_,i)=>i).filter(i=>!filter.ay.length||filter.ay.includes(AYLAR[i]));
 
   function groupTable(title,label,key,list,ms){
-    const line=(name,l,c)=>{ const h=sum(l,'h',ms), g=sum(l,'g',ms); return `<tr class="${c}"><td class="t">${esc(name)}</td><td>${nf(h)}</td><td>${nf(g)}</td><td>${nf(g-h)}</td><td class="${cls(g,h)}">${pct(g,h)}</td></tr>`; };
+    const line=(name,l,c)=>{ const h=sum(l,'h',ms), g=sum(l,'g',ms); return `<tr class="${c}"><td class="t">${esc(name)}</td><td>${nf(h)}</td><td>${nf(g)}</td><td class="${g<h?'fark-eksi':''}">${nf(g-h)}</td><td class="${cls(g,h)}">${pct(g,h)}</td></tr>`; };
     return `<div class="mkt-card"><h3>${title}</h3><div class="mkt-scroll"><table class="mkt-table"><thead><tr><th>${label}</th><th>Hedef</th><th>Gerçekleşen</th><th>Fark</th><th>Gerçekleşme</th></tr></thead><tbody>${uniq(list.map(r=>r[key])).map(n=>line(n,list.filter(r=>r[key]===n),'')).join('')}${line('TOPLAM',list,'sum')}</tbody></table></div></div>`;
   }
   /* Bölge seçiliyse (ya da bölge girişiyse) yalnızca o bölgenin adı gösterilir. */
   const gorunenBolgeler=r=>{ const sec=currentRegion||filter.bolge; return sec?r.bolgeler.filter(b=>anahtar(b)===anahtar(sec)):r.bolgeler; };
   function regionTable(list,ms){
-    const line=(name,l,c)=>{ const h=sum(l,'h',ms), g=sum(l,'g',ms); return `<tr class="${c}"><td class="t">${esc(name)}</td><td>${nf(h)}</td><td>${nf(g)}</td><td>${nf(g-h)}</td><td class="${cls(g,h)}">${pct(g,h)}</td></tr>`; };
+    const line=(name,l,c)=>{ const h=sum(l,'h',ms), g=sum(l,'g',ms); return `<tr class="${c}"><td class="t">${esc(name)}</td><td>${nf(h)}</td><td>${nf(g)}</td><td class="${g<h?'fark-eksi':''}">${nf(g-h)}</td><td class="${cls(g,h)}">${pct(g,h)}</td></tr>`; };
     return `<div class="mkt-card"><h3>Bölgeye göre</h3><div class="mkt-scroll"><table class="mkt-table"><thead><tr><th>Bölge</th><th>Hedef</th><th>Gerçekleşen</th><th>Fark</th><th>Gerçekleşme</th></tr></thead><tbody>${uniq(list.flatMap(gorunenBolgeler)).map(b=>line(b,list.filter(r=>gorunenBolgeler(r).includes(b)),'')).join('')}${line('TOPLAM',list,'sum')}</tbody></table></div></div>`;
   }
   function detailTable(list,ms){
@@ -4376,7 +4389,7 @@ function hideTkkPage(){
   }
   function mudurTable(items){
     const H=items.reduce((a,x)=>a+x.h,0), G=items.reduce((a,x)=>a+x.g,0);
-    const line=(ad,bolge,h,g,c)=>`<tr class="${c}"><td class="t">${esc(ad)}</td><td class="t">${esc(bolge)}</td><td>${nf(h)}</td><td>${nf(g)}</td><td>${nf(g-h)}</td><td class="${cls(g,h)}">${pct(g,h)}</td></tr>`;
+    const line=(ad,bolge,h,g,c)=>`<tr class="${c}"><td class="t">${esc(ad)}</td><td class="t">${esc(bolge)}</td><td>${nf(h)}</td><td>${nf(g)}</td><td class="${g<h?'fark-eksi':''}">${nf(g-h)}</td><td class="${cls(g,h)}">${pct(g,h)}</td></tr>`;
     return `<div class="mkt-card"><h3>Bölge Müdürleri'ne göre</h3><div class="mkt-scroll"><table class="mkt-table"><thead><tr><th>Bölge Müdürü</th><th>Bölge</th><th>Hedef</th><th>Gerçekleşen</th><th>Fark</th><th>Gerçekleşme</th></tr></thead><tbody>${items.map(x=>line(x.ad,x.bolge,x.h,x.g,'')).join('')}${line('TOPLAM','',H,G,'sum')}</tbody></table></div></div>`;
   }
   function aySecici(){
@@ -4430,15 +4443,19 @@ function hideTkkPage(){
     }
     const el=$('mktChart');
     if(el&&window.echarts){
-      echarts.init(el).setOption({color:['#98a2b3','#c62828'],legend:{top:0},tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:p=>{
+      const hv=ms.map(k=>sum(list,'h',[k])), gv=ms.map(k=>sum(list,'g',[k])), pv=hv.map((h,k)=>h?+(gv[k]/h*100).toFixed(1):null);
+      const pmax=Math.max(120,Math.ceil(Math.max(0,...pv.filter(v=>v!=null))/20)*20), vmax=Math.max(0,...hv,...gv);
+      echarts.init(el).setOption({color:['#98a2b3','#c62828','#f79009'],legend:{top:0},tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:p=>{
         const i=ms[p[0].dataIndex], h=sum(list,'h',[i]), g=sum(list,'g',[i]);
-        return `<b>${AYLAR[i]}</b><br>Hedef: ${nf(h)}<br>Gerçekleşen: ${nf(g)}<br>Gerçekleşme: <b>${pct(g,h)}</b>`; }},grid:{left:10,right:10,bottom:5,top:65,containLabel:true},
-        xAxis:{type:'category',data:ms.map(i=>AYLAR[i])},yAxis:{type:'value'},
-        series:[{name:'Hedef',type:'bar',label:{show:true,position:'top',fontSize:11,formatter:p=>nf(p.value)},data:ms.map(i=>sum(list,'h',[i]))},{name:'Gerçekleşen',type:'bar',label:{show:true,position:'top',fontSize:11,lineHeight:20,formatter:p=>{const i=ms[p.dataIndex],h=sum(list,'h',[i]),r=h?p.value/h:0;return nf(p.value)+'\n{'+(!h?'pcN':r>=1?'pcG':r>=0.7?'pcM':'pcB')+'|'+pct(p.value,h)+'}';},rich:{
-          pcG:{fontSize:11,fontWeight:'bold',color:'#fff',backgroundColor:'#12a150',borderRadius:10,padding:[3,8,3,8]},
-          pcM:{fontSize:11,fontWeight:'bold',color:'#fff',backgroundColor:'#f79009',borderRadius:10,padding:[3,8,3,8]},
-          pcB:{fontSize:11,fontWeight:'bold',color:'#fff',backgroundColor:'#d92d20',borderRadius:10,padding:[3,8,3,8]},
-          pcN:{fontSize:11,color:'#667085'}}},data:ms.map(i=>sum(list,'g',[i]))}]});
+        return `<b>${AYLAR[i]}</b><br>Hedef: ${nf(h)}<br>Gerçekleşen: ${nf(g)}<br>Gerçekleşme: <b>${pct(g,h)}</b>`; }},grid:{left:10,right:10,bottom:5,top:50,containLabel:true},
+        /* Çubuklar grafiğin alt yarısında, yüzde çizgisi üst bölümünde: sayılar ve yüzdeler üst üste gelmez. */
+        xAxis:{type:'category',data:ms.map(i=>AYLAR[i])},
+        yAxis:[{type:'value',min:0,max:vmax?Math.ceil(vmax*1.9):undefined,axisLabel:{formatter:v=>v>vmax?'':nf(v)}},{type:'value',min:-pmax*1.6,max:pmax,splitLine:{show:false},axisLabel:{show:false},axisTick:{show:false},axisLine:{show:false}}],
+        series:[{name:'Hedef',type:'bar',label:{show:true,position:'top',fontSize:11,formatter:p=>nf(p.value)},data:hv},
+          {name:'Gerçekleşen',type:'bar',label:{show:true,position:'top',fontSize:11,formatter:p=>nf(p.value)},data:gv},
+          {name:'Gerçekleşme %',type:'line',yAxisIndex:1,data:pv,symbol:'circle',symbolSize:9,lineStyle:{width:3},itemStyle:{borderColor:'#fff',borderWidth:2},z:10,
+           markLine:{silent:true,symbol:'none',lineStyle:{type:'dashed',color:'#98a2b3'},label:{formatter:'%100',position:'insideEndTop',color:'#667085'},data:[{yAxis:100}]},
+           label:{show:true,position:'top',distance:8,fontSize:12,fontWeight:'bold',color:'#b54708',formatter:p=>p.value==null?'':'%'+String(p.value).replace('.',',')}}]});
     }
   }
 
