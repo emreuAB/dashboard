@@ -4,7 +4,7 @@
 <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Satış Analiz Dashboard - Gübretaş</title>
+<title>Satış Analiz Dashboard - GÜBRETAŞ</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{--bg:#f4f6f8;--card:#fff;--text:#172033;--muted:#7b8494;--border:#e7ebf0;--blue:#3b82f6;--green:#16b364;--red:#ef4444;--orange:#f59e0b;--shadow:0 3px 16px rgba(15,23,42,.06)}
@@ -339,7 +339,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
 </div>
 
 <div id="satisView" class="hidden">
-  <div class="topbar"><h1 id="salesTopTitle">📊 Satış Analiz Dashboard</h1><div class="topbar-actions"><span class="user">Satış</span><button id="livePageBtn" class="btn btn-sm" onclick="showLiveSalesPage()">📅 Anlık Satışlar</button><button id="budgetPageBtn" class="btn btn-sm" onclick="showBudgetRealizationPage()">📋 Bütçe Gerçekleşme</button><button id="balancePageBtn" class="btn btn-sm" onclick="showSalesBalancePage()">📊 Satış Bakiye Raporu</button><button id="consumptionPageBtn" class="btn btn-sm" onclick="showConsumptionPage()">🌾 GÜBRETAŞ Tüketim Analizi</button><button id="tkkPageBtn" class="btn btn-sm" onclick="showTkkSevkPage()">📦 TKK Sipariş Sevk Bakiye</button><button class="btn btn-sm" id="pdfExportBtn" onclick="exportDashboardPDF()">📄 PDF olarak indir</button><button class="btn btn-sm btn-secondary" onclick="logout()">Çıkış</button></div></div>
+  <div class="topbar"><h1 id="salesTopTitle">📊 Satış Analiz Dashboard</h1><div class="topbar-actions"><span class="user">Satış</span><button id="livePageBtn" class="btn btn-sm" onclick="showLiveSalesPage()">📅 Anlık Sevkler</button><button id="budgetPageBtn" class="btn btn-sm" onclick="showBudgetRealizationPage()">📋 Bütçe Gerçekleşme</button><button id="balancePageBtn" class="btn btn-sm" onclick="showSalesBalancePage()">📊 Satış Bakiye Raporu</button><button id="consumptionPageBtn" class="btn btn-sm" onclick="showConsumptionPage()">🌾 GÜBRETAŞ Tüketim Analizi</button><button id="tkkPageBtn" class="btn btn-sm" onclick="showTkkSevkPage()">📦 TKK Sipariş Sevk Bakiye</button><button class="btn btn-sm" id="pdfExportBtn" onclick="exportDashboardPDF()">📄 PDF olarak indir</button><button class="btn btn-sm btn-secondary" onclick="logout()">Çıkış</button></div></div>
   <div class="container">
     <div id="noDataBanner" class="no-data-banner hidden"><strong>📭 Henüz veri yüklenmemiş</strong><br>Admin kullanıcısı tarafından veri yüklenmesi gerekmektedir.</div>
     <div id="dashboardContent">
@@ -357,7 +357,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
         <div class="filter-group"><label>TKK Bölge</label><select id="fTKK" multiple></select><div class="multi-select" data-select="fTKK"></div></div>
 <div class="filter-group"><label>Cari Hesap Adı</label><select id="fCari" multiple></select><div class="multi-select" data-select="fCari"></div></div>
 <div class="filter-group"><label>Dağıtım Kanalı</label><select id="fDagitimKanali" multiple></select><div class="multi-select" data-select="fDagitimKanali"></div></div>
-<div class="filter-group"><label>Kooperatif Adı</label><select id="fKooperatif" multiple></select><div class="multi-select" data-select="fKooperatif"></div></div>
+<div class="filter-group cons-hide"><label>Kooperatif Adı</label><select id="fKooperatif" multiple></select><div class="multi-select" data-select="fKooperatif"></div></div>
 
 <button class="btn btn-sm btn-secondary" onclick="resetFilters()">Temizle</button>
       </div>
@@ -424,7 +424,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
       <div id="livePageContent" class="hidden">
         <div class="budget-page-head">
           <div>
-            <div class="budget-page-title">📅 Anlık Satışlar</div>
+            <div class="budget-page-title">📅 Anlık Sevkler</div>
             <div id="liveFilterInfo" class="budget-page-subtitle"></div>
           </div>
           <div class="live-nav">
@@ -432,7 +432,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
             <select id="liveMonth" onchange="liveMonthChanged()"></select>
             <select id="liveYear" onchange="liveMonthChanged()"></select>
             <button class="btn btn-sm btn-secondary" onclick="liveShiftMonth(1)" title="Sonraki ay">›</button>
-            <button class="btn btn-sm btn-secondary" onclick="liveGoLatest()">Son satış ayı</button>
+            <button class="btn btn-sm btn-secondary" onclick="liveGoLatest()">Son sevk ayı</button>
             <button class="btn btn-sm btn-secondary" onclick="renderLiveSalesPage()">↻ Yenile</button>
           </div>
         </div>
@@ -1238,7 +1238,7 @@ function quarterOK(r){
 }
 function buildRowMatcher(only){
   const qm=(!only||only.includes('fDonem'))?selectedQuarterMonths():null;
-  const fields=only?FILTER_FIELDS.filter(([id])=>only.includes(id)):FILTER_FIELDS;
+  const fields=only?FILTER_FIELDS.filter(([id])=>only.includes(id)):FILTER_FIELDS.filter(([id])=>id!=='fKooperatif'||window.__consMode);
   const sel={};
   fields.forEach(([id,k])=>{
     const el=document.getElementById(id); if(!el){sel[k]=null;return;}
@@ -2365,6 +2365,8 @@ function showBudgetRealizationPage(){
 const CONS_FILTER_IDS=['fYil','fBolge','fUrun','fIl','fDonem','fTKK','fKooperatif'];
 /* Tüketim ekranında yalnızca Yıl, Bölge, Ürün, İl, Dönem, TKK Bölge, Kooperatif Adı filtreleri görünür ve uygulanır. */
 function setConsumptionFilterMode(on){
+  window.__consMode=!!on;
+  { const kg=document.getElementById('fKooperatif')?.closest('.filter-group'); if(kg) kg.classList.toggle('cons-hide',!on); }
   FILTER_FIELDS.map(f=>f[0]).concat(['fYil']).forEach(id=>{
     if(CONS_FILTER_IDS.includes(id)) return;
     const g=document.getElementById(id)?.closest('.filter-group');
@@ -2949,18 +2951,18 @@ function renderLiveSalesPage(){
   const prodMap={}; kRows.forEach(r=>{ const n=String(r['Ürün Adı']??'').trim()||'(Boş)'; prodMap[n]=(prodMap[n]||0)+(Number(r['Satış'])||0); });
   const topProd=Object.entries(prodMap).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]))[0];
   const kPre=hasSel?'SEÇİLİ '+selKeys.length+' GÜN':'AYLIK';
-  info.textContent=`${LIVE_MONTHS[liveMonth-1]} ${liveYear} | Satış kaydı: ${fmt(kRows.length)} | Satış yapılan gün: ${dayKeys.length}${hasSel?' (seçili günler)':''}`;
+  info.textContent=`${LIVE_MONTHS[liveMonth-1]} ${liveYear} | Sevk kaydı: ${fmt(kRows.length)} | Sevk yapılan gün: ${dayKeys.length}${hasSel?' (seçili günler)':''}`;
   grid.innerHTML=
-    `<div class="kpi"><div class="kpi-label">${kPre} TOPLAM SATIŞ</div><div class="kpi-value">${liveFmt(total)}</div><div class="kpi-sub">${fmt(kRows.length)} satış kaydı</div></div>`+
-    `<div class="kpi"><div class="kpi-label">SATIŞ YAPILAN GÜN</div><div class="kpi-value">${dayKeys.length} / ${dim}</div><div class="kpi-sub">${dayKeys.length?'Günlük ortalama: '+liveFmt(total/dayKeys.length):'-'}</div></div>`+
-    `<div class="kpi"><div class="kpi-label">EN YÜKSEK SATIŞ GÜNÜ</div><div class="kpi-value">${best?liveFmt(byDay[best].sales):'-'}</div><div class="kpi-sub">${best?best.slice(8)+'.'+best.slice(5,7)+'.'+best.slice(0,4):'-'}</div></div>`+
-    `<div class="kpi"><div class="kpi-label">EN ÇOK SATAN ÜRÜN</div><div class="kpi-value" style="font-size:16px">${topProd?liveEsc(topProd[0]):'-'}</div><div class="kpi-sub">${topProd?liveFmt(topProd[1])+(total?' • Pay: %'+Math.round(topProd[1]/total*100):''):'-'}</div></div>`;
+    `<div class="kpi"><div class="kpi-label">${kPre} TOPLAM SEVK</div><div class="kpi-value">${liveFmt(total)}</div><div class="kpi-sub">${fmt(kRows.length)} satış kaydı</div></div>`+
+    `<div class="kpi"><div class="kpi-label">SEVK YAPILAN GÜN</div><div class="kpi-value">${dayKeys.length} / ${dim}</div><div class="kpi-sub">${dayKeys.length?'Günlük ortalama: '+liveFmt(total/dayKeys.length):'-'}</div></div>`+
+    `<div class="kpi"><div class="kpi-label">EN YÜKSEK SEVK GÜNÜ</div><div class="kpi-value">${best?liveFmt(byDay[best].sales):'-'}</div><div class="kpi-sub">${best?best.slice(8)+'.'+best.slice(5,7)+'.'+best.slice(0,4):'-'}</div></div>`+
+    `<div class="kpi"><div class="kpi-label">EN ÇOK SEVK EDİLEN ÜRÜN</div><div class="kpi-value" style="font-size:16px">${topProd?liveEsc(topProd[0]):'-'}</div><div class="kpi-sub">${topProd?liveFmt(topProd[1])+(total?' • Pay: %'+Math.round(topProd[1]/total*100):''):'-'}</div></div>`;
 
   const off=(new Date(liveYear,liveMonth-1,1).getDay()+6)%7;
   const cells=[]; for(let i=0;i<off;i++) cells.push(null); for(let d=1;d<=dim;d++) cells.push(d); while(cells.length%7) cells.push(null);
   const maxAbs=Math.max(1,...Object.values(byDay).map(b=>Math.abs(b.sales)));
   const now=new Date(), todayIso=now.getFullYear()+'-'+livePad(now.getMonth()+1)+'-'+livePad(now.getDate());
-  let html=`<div class="lc-title">${LIVE_MONTHS[liveMonth-1]} ${liveYear} Satış Takvimi</div><div class="lc-sub">Gün hücrelerine tıklayarak satış detayını görebilirsiniz; birden fazla gün seçebilirsiniz (seçili güne tekrar tıklayınca seçim kalkar). Renk koyuluğu günlük satış tutarını gösterir.</div><div class="lc-grid">`;
+  let html=`<div class="lc-title">${LIVE_MONTHS[liveMonth-1]} ${liveYear} Sevk Takvimi</div><div class="lc-sub">Gün hücrelerine tıklayarak satış detayını görebilirsiniz; birden fazla gün seçebilirsiniz (seçili güne tekrar tıklayınca seçim kalkar). Renk koyuluğu günlük satış tutarını gösterir.</div><div class="lc-grid">`;
   html+=LIVE_DOW.map(n=>`<div class="lc-h">${n}</div>`).join('')+'<div class="lc-h">Hafta Toplamı</div>';
   for(let w=0;w<cells.length/7;w++){
     let wk=0, wkCount=0;
@@ -2987,7 +2989,7 @@ function renderLiveDayDetail(){
   try{ const oc=document.getElementById('liveDayChart'); const oi=oc&&typeof echarts!=='undefined'?echarts.getInstanceByDom(oc):null; if(oi) oi.dispose(); }catch(e){}
   const selDays=[...liveSelDays].filter(d=>liveDayRows[d]).sort();
   const list=selDays.length?selDays.flatMap(d=>liveDayRows[d]):liveMonthRows;
-  if(!list.length){ el.innerHTML='<div class="lc-title">Detay</div><div class="lc-sub">Seçili dönem ve filtreler için satış kaydı bulunamadı.</div>'; return; }
+  if(!list.length){ el.innerHTML='<div class="lc-title">Detay</div><div class="lc-sub">Seçili dönem ve filtreler için sevk kaydı bulunamadı.</div>'; return; }
   const total=list.reduce((a,r)=>a+(Number(r['Satış'])||0),0);
   let title;
   if(selDays.length===1){ const sel=selDays[0]; const dt=new Date(+sel.slice(0,4),+sel.slice(5,7)-1,+sel.slice(8)); title=`${+sel.slice(8)} ${LIVE_MONTHS[dt.getMonth()]} ${dt.getFullYear()} ${LIVE_DAYNAMES[dt.getDay()]}`; }
@@ -3004,7 +3006,7 @@ function renderLiveDayDetail(){
   el.innerHTML=
     `<div class="lc-dayhead"><div><div class="lc-title">${title}</div><div class="lc-sub" style="margin-bottom:0">Toplam satış: <strong>${liveFmt(total)}</strong> • ${fmt(list.length)} kayıt${selDays.length?'':' • Günlere tıklayarak detayı görün (birden fazla gün seçebilirsiniz)'}</div></div>`+
     `<div class="lc-ctrl"><label style="font-size:12px;color:#667085">Kırılım</label><select onchange="liveSetDim(this.value)">${LIVE_DIMS.map(([k,l])=>`<option value="${k}"${k===liveDim?' selected':''}>${l}</option>`).join('')}</select>${selDays.length?'<button class="btn btn-sm btn-secondary" onclick="liveClearDays()">Seçimi temizle ('+selDays.length+' gün)</button>':''}</div></div>`+
-    `<div class="lc-subtitle">${LIVE_MONTHS[liveMonth-1]} ${liveYear} — günlük toplam satış</div><div id="liveDayChart" style="height:270px;margin-bottom:14px"></div>`+
+    `<div class="lc-subtitle">${LIVE_MONTHS[liveMonth-1]} ${liveYear} — Günlük Toplam Sevk</div><div id="liveDayChart" style="height:270px;margin-bottom:14px"></div>`+
     `<div class="lc-subtitle">${dimLabel} bazında satış</div><div style="overflow:auto"><table class="live-table" id="liveBrkTable"><thead><tr><th>${dimLabel}</th><th>Satış</th><th>Pay</th><th>Kayıt</th></tr></thead><tbody>${brkRows}</tbody></table></div>`+
     `<div class="lc-subtitle">Satış kayıtları${sorted.length>LIMIT?` (en yüksek ${LIMIT} kayıt gösteriliyor)`:''}</div><div style="overflow:auto;max-height:420px"><table class="live-table" id="liveRowsTable"><thead><tr><th>Satış Tarihi</th><th>Ürün Adı</th><th>Cari Hesap</th><th>İl</th><th>Bölge</th><th>Yönetici</th><th>Satış</th></tr></thead><tbody>${detRows}</tbody></table></div>`;
   drawLiveDayChart();
@@ -3039,7 +3041,7 @@ function showLiveSalesPage(){
   document.querySelector('#dashboardContent > .chart-card').classList.add('hidden');
   ['budgetPageContent','balancePageContent','consumptionPageContent'].forEach(id=>document.getElementById(id).classList.add('hidden'));
   document.getElementById('livePageContent').classList.remove('hidden');
-  document.getElementById('salesTopTitle').textContent='📅 Anlık Satışlar';
+  document.getElementById('salesTopTitle').textContent='📅 Anlık Sevkler';
   ['budgetPageBtn','balancePageBtn','consumptionPageBtn'].forEach(id=>document.getElementById(id).classList.add('hidden'));
   const lb=document.getElementById('livePageBtn'); lb.textContent='📊 Dashboard'; lb.onclick=showDashboardPage;
   renderLiveSalesPage();
@@ -3047,7 +3049,7 @@ function showLiveSalesPage(){
 function hideLivePage(){
   setLiveFilterMode(false);
   const lp=document.getElementById('livePageContent'); if(lp) lp.classList.add('hidden');
-  const lb=document.getElementById('livePageBtn'); if(lb){ lb.classList.remove('hidden'); lb.textContent='📅 Anlık Satışlar'; lb.onclick=showLiveSalesPage; }
+  const lb=document.getElementById('livePageBtn'); if(lb){ lb.classList.remove('hidden'); lb.textContent='📅 Anlık Sevkler'; lb.onclick=showLiveSalesPage; }
 }
 ['showBudgetRealizationPage','showSalesBalancePage','showConsumptionPage','showDashboardPage'].forEach(n=>{
   const orig=window[n]; if(typeof orig!=='function') return;
@@ -4231,6 +4233,17 @@ function hideTkkPage(){
 .mkt-scroll{overflow:auto;max-height:480px}
 .mkt-table{width:100%;border-collapse:collapse;font-size:12px;white-space:nowrap}
 .mkt-table td.fark-eksi{color:#d92d20;font-weight:700}
+.kalan-eksi{color:#d92d20!important}
+.kpi-baslik{font-size:13px;font-weight:700;margin:6px 2px}
+.kpi-sec .mkt-kpis{background:#f2f4f7;border-radius:14px;padding:6px;margin-bottom:10px}
+.kpi-sec .mkt-kpi span{text-transform:uppercase;font-size:11px}
+.kpi-sec .mkt-kpi small{display:block;font-size:11px;color:#98a2b3;margin-top:2px}
+.mkt-kpi.good strong{color:#12a150}.mkt-kpi.bad strong{color:#d92d20}
+.mud-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.mud-card{border:1px solid #e5e7eb;border-radius:10px;padding:10px 12px;background:#fff}
+.mud-ad{font-weight:700;font-size:13px}.mud-bolge{font-size:11px;color:#667085;margin-bottom:6px}
+.mud-satir{display:flex;justify-content:space-between;font-size:12px;padding:2px 0}.mud-satir span{color:#667085}
+.mud-oran{margin-top:6px;text-align:center;font-weight:700;border-top:1px solid #eef1f4;padding-top:6px}
 .mkt-table th,.mkt-table td{border:1px solid #e5e7eb;padding:6px 8px;text-align:right;color:#1f2937}
 .mkt-table th{background:#f3f4f6;text-align:center;position:sticky;top:0}
 .mkt-table td.t{text-align:left}
@@ -4363,14 +4376,14 @@ function hideTkkPage(){
   const months=()=>AYLAR.map((_,i)=>i).filter(i=>!filter.ay.length||filter.ay.includes(AYLAR[i]));
 
   function groupTable(title,label,key,list,ms){
-    const line=(name,l,c)=>{ const h=sum(l,'h',ms), g=sum(l,'g',ms); return `<tr class="${c}"><td class="t">${esc(name)}</td><td>${nf(h)}</td><td>${nf(g)}</td><td class="${g<h?'fark-eksi':''}">${nf(g-h)}</td><td class="${cls(g,h)}">${pct(g,h)}</td></tr>`; };
-    return `<div class="mkt-card"><h3>${title}</h3><div class="mkt-scroll"><table class="mkt-table"><thead><tr><th>${label}</th><th>Hedef</th><th>Gerçekleşen</th><th>Fark</th><th>Gerçekleşme</th></tr></thead><tbody>${uniq(list.map(r=>r[key])).map(n=>line(n,list.filter(r=>r[key]===n),'')).join('')}${line('TOPLAM',list,'sum')}</tbody></table></div></div>`;
+    const line=(name,l,c)=>{ const h=sum(l,'h',ms), g=sum(l,'g',ms); return `<tr class="${c}"><td class="t">${esc(name)}</td><td>${nf(h)}</td><td>${nf(g)}</td><td class="${g<h?'fark-eksi':''}">${nf(Math.max(h-g,0))}</td><td class="${cls(g,h)}">${pct(g,h)}</td></tr>`; };
+    return `<div class="mkt-card"><h3>${title}</h3><div class="mkt-scroll"><table class="mkt-table"><thead><tr><th>${label}</th><th>Hedef</th><th>Gerçekleşen</th><th>Kalan</th><th>Gerçekleşme</th></tr></thead><tbody>${uniq(list.map(r=>r[key])).map(n=>line(n,list.filter(r=>r[key]===n),'')).join('')}${line('TOPLAM',list,'sum')}</tbody></table></div></div>`;
   }
   /* Bölge seçiliyse (ya da bölge girişiyse) yalnızca o bölgenin adı gösterilir. */
   const gorunenBolgeler=r=>{ const sec=currentRegion||filter.bolge; return sec?r.bolgeler.filter(b=>anahtar(b)===anahtar(sec)):r.bolgeler; };
   function regionTable(list,ms){
-    const line=(name,l,c)=>{ const h=sum(l,'h',ms), g=sum(l,'g',ms); return `<tr class="${c}"><td class="t">${esc(name)}</td><td>${nf(h)}</td><td>${nf(g)}</td><td class="${g<h?'fark-eksi':''}">${nf(g-h)}</td><td class="${cls(g,h)}">${pct(g,h)}</td></tr>`; };
-    return `<div class="mkt-card"><h3>Bölgeye göre</h3><div class="mkt-scroll"><table class="mkt-table"><thead><tr><th>Bölge</th><th>Hedef</th><th>Gerçekleşen</th><th>Fark</th><th>Gerçekleşme</th></tr></thead><tbody>${uniq(list.flatMap(gorunenBolgeler)).map(b=>line(b,list.filter(r=>gorunenBolgeler(r).includes(b)),'')).join('')}${line('TOPLAM',list,'sum')}</tbody></table></div></div>`;
+    const line=(name,l,c)=>{ const h=sum(l,'h',ms), g=sum(l,'g',ms); return `<tr class="${c}"><td class="t">${esc(name)}</td><td>${nf(h)}</td><td>${nf(g)}</td><td class="${g<h?'fark-eksi':''}">${nf(Math.max(h-g,0))}</td><td class="${cls(g,h)}">${pct(g,h)}</td></tr>`; };
+    return `<div class="mkt-card"><h3>Bölgeye göre</h3><div class="mkt-scroll"><table class="mkt-table"><thead><tr><th>Bölge</th><th>Hedef</th><th>Gerçekleşen</th><th>Kalan</th><th>Gerçekleşme</th></tr></thead><tbody>${uniq(list.flatMap(gorunenBolgeler)).map(b=>line(b,list.filter(r=>gorunenBolgeler(r).includes(b)),'')).join('')}${line('TOPLAM',list,'sum')}</tbody></table></div></div>`;
   }
   function detailTable(list,ms){
     const map=new Map();
@@ -4385,12 +4398,17 @@ function hideTkkPage(){
     if(filter.kisi) return [];
     const src=rows.length?zenginlestir().filter(r=>mudurOf(r)&&(!filter.yil||r.yil===filter.yil)&&(!filter.tur||r.tur===filter.tur)):[];
     return MUDURLER.filter(m=>(!currentRegion||bolgeEsles(m.bolge,currentRegion))&&(!filter.bolge||bolgeEsles(m.bolge,filter.bolge)))
-      .map(m=>{ const l=src.filter(r=>mudurOf(r)===m); return {ad:m.ad,bolge:m.bolge,h:sum(l,'h',ms),g:sum(l,'g',ms),var:l.length>0}; }).filter(x=>x.var);
+      .map(m=>{ const l=src.filter(r=>mudurOf(r)===m); return {ad:m.ad,bolge:m.bolge,h:sum(l,'h',ms),g:sum(l,'g',ms),var:l.length>0,rows:l}; }).filter(x=>x.var);
+  }
+  /* Toplam kutuları: Hedef, Gerçekleşen, Fark, Yüzde (gerçekleşme / hedef) */
+  function kpiBlok(baslik,h,g){
+    const r=h?g/h:0, k=h?(g>=h?'good':'bad'):'';
+    return `<div class="kpi-sec"><div class="kpi-baslik">${baslik}</div><div class="mkt-kpis"><div class="mkt-kpi"><span>Toplam hedef</span><strong>${nf(h)}</strong></div><div class="mkt-kpi ${k}"><span>Gerçekleşen</span><strong>${nf(g)}</strong></div><div class="mkt-kpi ${g>=h?'good':'bad'}"><span>Fark</span><strong>${nf(g-h)}</strong></div><div class="mkt-kpi ${k}"><span>Yüzde gerçekleşme</span><strong>${pct(g,h)}</strong><small>Gerçekleşen / Hedef</small></div></div></div>`;
   }
   function mudurTable(items){
     const H=items.reduce((a,x)=>a+x.h,0), G=items.reduce((a,x)=>a+x.g,0);
-    const line=(ad,bolge,h,g,c)=>`<tr class="${c}"><td class="t">${esc(ad)}</td><td class="t">${esc(bolge)}</td><td>${nf(h)}</td><td>${nf(g)}</td><td class="${g<h?'fark-eksi':''}">${nf(g-h)}</td><td class="${cls(g,h)}">${pct(g,h)}</td></tr>`;
-    return `<div class="mkt-card"><h3>Bölge Müdürleri'ne göre</h3><div class="mkt-scroll"><table class="mkt-table"><thead><tr><th>Bölge Müdürü</th><th>Bölge</th><th>Hedef</th><th>Gerçekleşen</th><th>Fark</th><th>Gerçekleşme</th></tr></thead><tbody>${items.map(x=>line(x.ad,x.bolge,x.h,x.g,'')).join('')}${line('TOPLAM','',H,G,'sum')}</tbody></table></div></div>`;
+    const line=(ad,bolge,h,g,c)=>`<tr class="${c}"><td class="t">${esc(ad)}</td><td class="t">${esc(bolge)}</td><td>${nf(h)}</td><td>${nf(g)}</td><td class="${g<h?'fark-eksi':''}">${nf(Math.max(h-g,0))}</td><td class="${cls(g,h)}">${pct(g,h)}</td></tr>`;
+    return `<div class="mkt-card"><h3>Bölge Müdürleri'ne göre</h3><div class="mkt-scroll"><table class="mkt-table"><thead><tr><th>Bölge Müdürü</th><th>Bölge</th><th>Hedef</th><th>Gerçekleşen</th><th>Kalan</th><th>Gerçekleşme</th></tr></thead><tbody>${items.map(x=>line(x.ad,x.bolge,x.h,x.g,'')).join('')}${line('TOPLAM','',H,G,'sum')}</tbody></table></div></div>`;
   }
   function aySecici(){
     const kutu=(v,ad,on)=>`<label><input type="checkbox" value="${v}"${on?' checked':''}>${ad}</label>`;
@@ -4419,9 +4437,9 @@ function hideTkkPage(){
       <div class="mkt-bar">${sel('yil','Yıl',years)}${aySecici()}${sel('bolge','Bölge',bolgeListe)}${sel('kisi','Bölge Sorumlu Çalışan',kisiler)}${sel('tur','Aktivite Tür',turler)}<span class="mkt-note">${status}</span></div>
       ${error?`<div class="mkt-msg">⚠ ${esc(error)}${rows.length?'\nSon başarılı kayıt gösteriliyor.':''}</div>`:''}
       ${!list.length?(busy||error?'':'<div class="mkt-msg">Gösterilecek kayıt yok.</div>'):`
-      <div class="mkt-kpis"><div class="mkt-kpi"><span>Toplam hedef</span><strong>${nf(H)}</strong></div><div class="mkt-kpi"><span>Gerçekleşen</span><strong>${nf(G)}</strong></div><div class="mkt-kpi"><span>Gerçekleşme oranı</span><strong>${pct(G,H)}</strong></div><div class="mkt-kpi"><span>Kalan</span><strong>${nf(Math.max(H-G,0))}</strong></div></div>
+      ${kpiBlok('Bölge sorumluları toplamı',H,G)}${mItems.length?kpiBlok('Tüm bölge müdürleri toplamı',mItems.reduce((a,x)=>a+x.h,0),mItems.reduce((a,x)=>a+x.g,0))+kpiBlok('Genel toplam (sorumlular + müdürler)',H+mItems.reduce((a,x)=>a+x.h,0),G+mItems.reduce((a,x)=>a+x.g,0)):''}
       <div class="mkt-card"><h3>Aylara göre hedef ve gerçekleşen</h3><div id="mktChart" style="height:320px"></div></div>
-      <div class="mkt-grid"><div style="min-width:0">${groupTable('Aktivite türüne göre','Aktivite Tür','tur',list,ms)}${regionTable(list,ms)}</div>${groupTable('Sorumluya göre','Bölge Sorumlu Çalışan','kisi',list,ms)}${mItems.length?mudurTable(mItems)+'<div class="mkt-card"><h3>Bölge Müdürleri</h3><div id="mktMudurChart" style="height:'+(120+mItems.length*46)+'px"></div></div>':''}</div>
+      <div class="mkt-grid"><div style="min-width:0">${groupTable('Aktivite türüne göre','Aktivite Tür','tur',list,ms)}${regionTable(list,ms)}</div>${groupTable('Sorumluya göre','Bölge Sorumlu Çalışan','kisi',list,ms)}${mItems.length?mudurTable(mItems)+'<div class="mkt-card"><h3>Bölge Müdürleri: aylık hedef ve gerçekleşen</h3><div id="mktMudurChart" style="height:360px"></div></div>':''}</div>
       ${detailTable(list,ms)}`}`;
     root.querySelectorAll('select[data-k]').forEach(s=>s.onchange=()=>{ filter[s.dataset.k]=s.value; render(); });
     const ayKutu=root.querySelector('.mkt-ay');
@@ -4433,16 +4451,9 @@ function hideTkkPage(){
     });
     $('mktRefresh').onclick=()=>load(true);
     $('mktFile').onchange=e=>loadFile(e.target.files[0]);
-    const mel=$('mktMudurChart');
-    if(mel&&window.echarts&&mItems.length){
-      const ml=mItems.slice().reverse();
-      echarts.init(mel).setOption({color:['#98a2b3','#c62828'],legend:{top:0},tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:p=>{
-        const x=ml[p[0].dataIndex]; return `<b>${esc(x.ad)}</b> (${esc(x.bolge)})<br>Hedef: ${nf(x.h)}<br>Gerçekleşen: ${nf(x.g)}<br>Gerçekleşme: <b>${pct(x.g,x.h)}</b>`; }},grid:{left:10,right:60,bottom:5,top:40,containLabel:true},
-        xAxis:{type:'value'},yAxis:{type:'category',data:ml.map(x=>x.ad)},
-        series:[{name:'Hedef',type:'bar',label:{show:true,position:'right',fontSize:11,formatter:p=>nf(p.value)},data:ml.map(x=>x.h)},{name:'Gerçekleşen',type:'bar',label:{show:true,position:'right',fontSize:11,formatter:p=>nf(p.value)},data:ml.map(x=>x.g)}]});
-    }
-    const el=$('mktChart');
-    if(el&&window.echarts){
+    const aylikGrafik=(el,list,ms)=>{
+      if(!el||!window.echarts) return;
+      {
       const hv=ms.map(k=>sum(list,'h',[k])), gv=ms.map(k=>sum(list,'g',[k])), pv=hv.map((h,k)=>h?+(gv[k]/h*100).toFixed(1):null);
       const pmax=Math.max(120,Math.ceil(Math.max(0,...pv.filter(v=>v!=null))/20)*20), vmax=Math.max(0,...hv,...gv);
       echarts.init(el).setOption({color:['#98a2b3','#c62828','#f79009'],legend:{top:0},tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:p=>{
@@ -4456,7 +4467,10 @@ function hideTkkPage(){
           {name:'Gerçekleşme %',type:'line',yAxisIndex:1,data:pv,symbol:'circle',symbolSize:9,lineStyle:{width:3},itemStyle:{borderColor:'#fff',borderWidth:2},z:10,
            markLine:{silent:true,symbol:'none',lineStyle:{type:'dashed',color:'#98a2b3'},label:{formatter:'%100',position:'insideEndTop',color:'#667085'},data:[{yAxis:100}]},
            label:{show:true,position:'top',distance:8,fontSize:12,fontWeight:'bold',color:'#b54708',formatter:p=>p.value==null?'':'%'+String(p.value).replace('.',',')}}]});
-    }
+      }
+    };
+    aylikGrafik($('mktChart'),list,ms);
+    aylikGrafik($('mktMudurChart'),mItems.flatMap(x=>x.rows),ms);
   }
 
   /* Düğme ve sayfa */
