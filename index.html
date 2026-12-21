@@ -1750,6 +1750,10 @@ function drawTKKCompare(){
 
   const maps=Object.fromEntries(grouped.map(g=>[g.year,Object.fromEntries(g.values)]));
 
+   /* Yıl bazında toplam satış (TKK bölgesi boş olan kayıtlar dahil) */
+  const totals=Object.fromEntries(grouped.map(g=>[g.year,g.values.reduce((a,x)=>a+x[1],0)]));
+  const pay=(v,y)=>totals[y]?'%'+fmt1(v/totals[y]*100):'-';
+
   const series=years.map(y=>({
     name:y,
     type:'bar',
@@ -1764,7 +1768,7 @@ function drawTKKCompare(){
       distance:6,
       fontSize:10,
       fontWeight:'600',
-      formatter:p=>fmt(Math.round(p.value))
+      formatter:p=>fmt(Math.round(p.value))+' · '+pay(p.value,y)
     },
     itemStyle:{borderRadius:[4,4,0,0]}
   }));
@@ -1779,7 +1783,7 @@ function drawTKKCompare(){
         let s='<div style="font-size:15px;font-weight:700;margin-bottom:7px;">'+cat+'</div>';
         years.forEach((y,i)=>{
           const col=(p.find(q=>String(q.seriesName)===String(y))||{}).marker||'';
-          s+='<div style="font-size:13px;line-height:21px;">'+col+' '+y+': <b>'+fmt(Math.round(maps[y][cat]||0))+'</b></div>';
+                    s+='<div style="font-size:13px;line-height:21px;">'+col+' '+y+': <b>'+fmt(Math.round(maps[y][cat]||0))+'</b> ('+pay(maps[y][cat]||0,y)+')</div>';
         });
         if(years.length>=2){
           const y1=years[years.length-2], y2=years[years.length-1];
