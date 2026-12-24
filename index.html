@@ -617,6 +617,7 @@ async function doLogin() {
     const tkkNavButton = document.getElementById('tkkPageBtn');
     if (tkkNavButton) tkkNavButton.classList.remove('hidden');
     await loadData();
+    data.forEach(bolgeDuzelt);
     await autoSyncIfNeeded();
     console.log('Satış girişi - Veri sayısı:', data.length);
     if (data.length === 0) {
@@ -627,6 +628,7 @@ async function doLogin() {
       document.getElementById('dashboardContent').classList.remove('hidden');
       initFilters();
       renderDashboard();
+      bolgeUyarisi();
     }
   }
 }
@@ -683,7 +685,26 @@ function trNum(v) {
   return isFinite(n) ? n : 0;
 }
 
+/* Bölge adındaki yazım farklarını (büyük/küçük harf, İ/I, boşluk, "Bölge Müdürlüğü" eki) giriş kullanıcısının bölge adına eşitler. */
+function bolgeAnahtari(v) {
+  return String(v ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ı/g, 'i')
+    .replace(/bolgesi|bolge|mudurlugu/g, '').replace(/[^a-z0-9]/g, '');
+}
+function bolgeDuzelt(r) {
+  const k = bolgeAnahtari(r['Bölge']);
+  const ad = k && Object.values(REGION_USERS).find(n => bolgeAnahtari(n) === k);
+  if (ad) r['Bölge'] = ad;
+}
+/* Bölge girişinde hiç kayıt eşleşmezse nedenini ekranda gösterir. */
+function bolgeUyarisi() {
+  if (!currentRegion || !data.length || data.some(r => r['Bölge'] === currentRegion)) return;
+  const b = document.getElementById('noDataBanner');
+  b.textContent = '"' + currentRegion + '" bölgesine ait kayıt bulunamadı. Verideki bölge adları: ' + (unique('Bölge').join(', ') || '(Bölge sütunu boş)');
+  b.classList.remove('hidden');
+}
+
 function normalizeUploadRow(r) {
+  bolgeDuzelt(r);
   r['Bütçe'] = trNum(r['Bütçe']);
   r['Satış'] = trNum(r['Satış']);
   r['Sevk'] = trNum(r['Sevk'] ?? r['SEVK'] ?? r['Sevkiyat']);
@@ -808,12 +829,44 @@ async function fetchWithTimeout(u, ms) {
   finally { clearTimeout(t); }
 }
 
+/* Hızlı yol: yalnızca ana sekme, ham sayı değerleriyle (gviz). Olmazsa eski xlsx/CSV yöntemi devreye girer. */
+function fetchSheetFast(url) {
+  return new Promise((resolve, reject) => {
+    const id = (url.match(/\/d\/([a-zA-Z0-9-_]{20,})/) || [])[1], gid = (url.match(/[#&?]gid=(\d+)/) || [])[1];
+    if (!id || !gid) return reject(new Error('gid yok'));
+    const cb = 'anaGviz_' + Date.now(), sc = document.createElement('script');
+    const done = (fn, v) => { clearTimeout(timer); window[cb] = () => {}; sc.remove(); fn(v); };
+    const timer = setTimeout(() => done(reject, new Error('zaman aşımı (60 sn)')), 60000);
+    window[cb] = res => {
+      try {
+        if (!res || res.status === 'error') throw new Error('gviz hata yanıtı');
+        const head = res.table.cols.map(c => String(c.label || '').trim());
+        const rows = res.table.rows.map(r => head.map((h, i) => {
+          const c = r.c[i];
+          if (!c || c.v == null) return '';
+          return typeof c.v === 'string' && c.v.startsWith('Date(') ? (c.f || c.v) : c.v;
+        }));
+        done(resolve, XLSX.utils.aoa_to_sheet([head, ...rows], { dense: true }));
+      } catch (e) { done(reject, e); }
+    };
+    sc.onerror = () => done(reject, new Error('yanıt alınamadı'));
+    sc.src = 'https://docs.google.com/spreadsheets/d/' + id + '/gviz/tq?gid=' + gid + '&headers=1&tqx=' + encodeURIComponent('out:json;responseHandler:' + cb) + '&_=' + Date.now();
+    document.head.appendChild(sc);
+  });
+}
+
 async function fetchSheetWorkbookSheet(url) {
   const urls = sheetExportUrls(url);
   const attempts = [];
   const note = (label, e) => { attempts.push(label + ': ' + (e && e.message ? e.message : e)); console.warn(label, e); };
 
   if (urls.xlsx) {
+    try {
+      updateUploadProgress(3, 'Veri indiriliyor...');
+      const sheet = await fetchSheetFast(url);
+      if (!sheetHasHeaders(sheet)) throw new Error('beklenen başlıklar bulunamadı');
+      return { sheet, source: 'gviz' };
+    } catch (e) { note('Hızlı indirme', e); }
     for (let i = 1; i <= 2; i++) {
       try {
         updateUploadProgress(3, 'Excel verisi indiriliyor (büyük tablolarda 1-2 dk sürebilir)...');
@@ -1011,6 +1064,8 @@ async function autoSyncIfNeeded() {
   if (!stale) return;
   const banner = document.getElementById('noDataBanner');
   const content = document.getElementById('dashboardContent');
+  // Kayıtlı veri varsa ekran hemen açılır; yenileme arka planda yapılır.
+  if (data.length && currentUser !== 'admin') { syncFromSheet({ refreshUI: true }); return; }
   const showLoading = !data.length && currentUser !== 'admin';
   if (showLoading) {
     banner.innerHTML = '<strong>⏳ Gübretaş Genel Müdürlük\'ten yükleniyor…</strong><br>Lütfen bekleyin.';
