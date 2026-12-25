@@ -862,6 +862,7 @@ async function syncFromSheet(opts) {
   opts = opts || {};
   if (syncing) return false;
   syncing = true;
+  window.gtYukle?.('ana',true);
   const btn = document.getElementById('syncBtn');
   if (btn) btn.disabled = true;
   document.getElementById('uploadMsg').textContent = '';
@@ -976,6 +977,7 @@ async function syncFromSheet(opts) {
     msg('uploadMsg', 'Veri çekme hatası: ' + (err && err.message ? err.message : err), 'err');
     return false;
   } finally {
+    window.gtYukle?.('ana',false);
     syncing = false;
     if (btn) btn.disabled = false;
   }
@@ -3604,61 +3606,121 @@ function hideLivePage(){
 
 
 <style id="dashboard-pdf-print-styles">
-@page { size: A4 landscape; margin: 10mm; }
-@media print {
-  html, body { background:#fff !important; color:#172033 !important; width:100% !important; -webkit-print-color-adjust:exact !important; print-color-adjust:exact !important; }
-  body { font-size:10px !important; }
-  #loginView, #adminView, .topbar-actions, .filters, #aiAssistantLauncher, #aiAssistantPanel,
-  #chartModal, .chart-modal, button, .no-data-banner { display:none !important; }
-  #satisView { display:block !important; }
-  #satisView > .topbar { position:static !important; height:auto !important; min-height:32px; padding:0 0 8px !important; border-bottom:1px solid #d8dee8 !important; background:#fff !important; }
-  #salesTopTitle { display:block !important; font-size:18px !important; color:#172033 !important; }
-  #satisView .container { max-width:none !important; width:100% !important; padding:10px 0 0 !important; margin:0 !important; }
-  #dashboardContent { display:block !important; }
-  .chart-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:8px !important; }
-  .chart-card, .budget-list-card, .manager-compare-card, .kpi, .budget-page-head { box-shadow:none !important; break-inside:avoid !important; page-break-inside:avoid !important; }
-  .chart-card { padding:9px !important; }
-  .chart-wrap, .chart-wrap.wide { height:260px !important; min-height:260px !important; overflow:visible !important; }
-  .table-wrap, .manager-compare-table-wrap, .summary-table-wrap, .budget-list-card,
-  .chart-modal-table-wrap { max-height:none !important; height:auto !important; overflow:visible !important; }
-  table { width:100% !important; font-size:9px !important; }
-  th, td { padding:5px 6px !important; }
-  .budget-table { min-width:0 !important; }
-  .budget-kpi-grid { grid-template-columns:repeat(4,minmax(0,1fr)) !important; }
-  .kpi-value { font-size:17px !important; }
-  .kpi-year-row, .kpi-area .kpi-fark-row { break-inside:avoid !important; }
-  .chart-title, .budget-list-title { font-size:12px !important; }
-  .chart-subtitle, .budget-list-subtitle { font-size:9px !important; }
-  .hidden { display:none !important; }
-  #budgetPageContent:not(.hidden), #balancePageContent:not(.hidden), #consumptionPageContent:not(.hidden) { display:block !important; }
-  #detailTable { max-height:none !important; }
-  canvas, svg { max-width:100% !important; }
-}
+@page { size: A4 landscape; margin: 8mm; }
+#pdfHead{display:none}
+/* pdf-mode: ölçüm ve yazdırma aynı kurallarla yapılır (A4 yatay ≈ 1040px) */
+html.pdf-mode, html.pdf-mode body{background:#fff!important;width:auto!important;min-width:0!important;height:auto!important;overflow:visible!important;margin:0!important;padding:0!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}
+html.pdf-mode body>*:not(#satisView){display:none!important}
+html.pdf-mode #satisView{width:1040px!important;margin:0 auto!important}
+html.pdf-mode #satisView table{margin-left:auto!important;margin-right:auto!important}
+html.pdf-mode #satisView .container{max-width:none!important;width:100%!important;padding:0!important;margin:0!important}
+html.pdf-mode #satisView>.topbar, html.pdf-mode .filters, html.pdf-mode .tkk-controls, html.pdf-mode .mkt-bar, html.pdf-mode .tkk-ozet-filters, html.pdf-mode .live-nav, html.pdf-mode .no-data-banner, html.pdf-mode #satisView button, html.pdf-mode #satisView input, html.pdf-mode #satisView select, html.pdf-mode .hidden, html.pdf-mode .cons-hide{display:none!important}
+html.pdf-mode #pdfHead{display:block;border-bottom:2px solid #c62828;padding:0 0 6px;margin-bottom:10px;color:#172033}
+#pdfHead b{display:block;font-size:17px}#pdfHead span{display:block;font-size:10px;color:#475467;margin-top:3px}
+/* kaydırma kutuları açılır, sabitlenen alanlar normale döner */
+html.pdf-mode #satisView :is(div,section,details,article){max-height:none!important;overflow:visible!important;min-width:0!important;box-shadow:none!important}
+html.pdf-mode #satisView .tkk-ozet-kpi{overflow:hidden!important}
+html.pdf-mode #satisView :is(#liveStickyTop,#sipSticky,.frz,th,thead,.budget-page-head){position:static!important;box-shadow:none!important}
+html.pdf-mode #satisView table{min-width:0!important;width:100%!important;font-size:10px!important}
+html.pdf-mode #satisView :is(th,td){padding:4px 5px!important;white-space:normal!important;overflow-wrap:normal!important;word-break:normal!important;max-width:none!important;min-width:0!important}
+html.pdf-mode #satisView td:not(:first-child){white-space:nowrap!important}
+html.pdf-mode #satisView td:first-child{min-width:95px!important}
+html.pdf-mode #satisView .lc-cell, html.pdf-mode #satisView .lc-g span{white-space:normal!important;text-overflow:clip!important}
+html.pdf-mode .chart-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important}
+html.pdf-mode .budget-kpi-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+html.pdf-mode [_echarts_instance_].pdf-img{height:auto!important;min-height:0!important}
+html.pdf-mode [_echarts_instance_].pdf-img>*:not(.pdf-chart-img){display:none!important}
+.pdf-chart-img{display:block;width:100%;height:auto}
+html.pdf-mode thead{display:table-header-group}
+html.pdf-mode tr, html.pdf-mode .chart-card, html.pdf-mode .kpi, html.pdf-mode .lc-cell, html.pdf-mode .pdf-chart-img{break-inside:avoid;page-break-inside:avoid}
+html.pdf-mode .budget-list-card, html.pdf-mode .live-card, html.pdf-mode .mkt-card{break-inside:auto!important;page-break-inside:auto!important}
+html.pdf-mode h3, html.pdf-mode .budget-list-title{break-after:avoid}
 </style>
 <script id="dashboard-pdf-export">
-function exportDashboardPDF(){
-  const title=document.getElementById('salesTopTitle');
-  if(!title || document.getElementById('satisView').classList.contains('hidden')){
-    alert('PDF almak için önce Satış ekranını açın.');
-    return;
+(function(){
+  let state=null;
+  const visible=el=>el.getClientRects().length>0;
+
+  /* Ekrandaki filtre seçimlerini PDF başlığına yazar */
+  function filterText(view){
+    const out=[];
+    view.querySelectorAll('.filter-group, .tkk-f, .tkk-ozet-f, .mkt-bar>div, .live-nav').forEach(box=>{
+      if(!visible(box)) return;
+      if(box.classList.contains('live-nav')){
+        const t=[...box.querySelectorAll('select')].map(x=>x.selectedOptions[0]?.textContent.trim()).filter(Boolean).join(' ');
+        if(t) out.push('Takvim: '+t);
+        return;
+      }
+      const label=box.querySelector('label')?.textContent.trim(); if(!label) return;
+      let val='';
+      const sel=box.querySelector('select'), sum=box.querySelector('summary');
+      if(sel){
+        const picked=[...sel.selectedOptions].filter(o=>o.value!=='');
+        if(sel.multiple && picked.length===sel.options.length) return;
+        val=picked.map(o=>o.textContent.trim()).join(', ');
+      } else if(sum) val=sum.textContent.trim();
+      if(val && !/^(tümü|hepsi|all)\b/i.test(val)) out.push(label+': '+val);
+    });
+    return out.join('  |  ');
   }
-  // Grafiklerin yazdırma ölçülerine göre yeniden çizilmesini sağla.
-  try {
-    if (window.echarts) {
-      document.querySelectorAll('#satisView .chart-wrap').forEach(el=>{
-        const chart=echarts.getInstanceByDom(el);
-        if(chart) chart.resize();
-      });
-    }
-  } catch(e) { console.warn('Grafik yazdırma boyutlandırması:',e); }
-  const oldTitle=document.title;
-  const cleanTitle=(title.textContent||'GUBRETAS_Dashboard').replace(/[\\/:*?"<>|]+/g,' ').trim();
-  document.title=cleanTitle+' - '+new Date().toLocaleDateString('tr-TR');
-  setTimeout(()=>{
-    window.print();
-    setTimeout(()=>{document.title=oldTitle;try{if(window.echarts)echarts.getInstanceByDom&&document.querySelectorAll('#satisView .chart-wrap').forEach(el=>{const c=echarts.getInstanceByDom(el);if(c)c.resize();});}catch(e){}},700);
-  },350);
-}
+
+  function prepare(){
+    const view=document.getElementById('satisView');
+    if(state || !view || view.classList.contains('hidden')) return false;
+    const title=(document.getElementById('salesTopTitle')?.textContent||'GÜBRETAŞ Dashboard').trim();
+    const filters=filterText(view);
+    state={oldTitle:document.title, imgs:[], zoomed:[], x:scrollX, y:scrollY};
+
+    const head=document.createElement('div'); head.id='pdfHead';
+    const b=document.createElement('b'); b.textContent=title;
+    const info=document.createElement('span'); info.textContent=(filters?filters+'  |  ':'')+'Alındığı tarih: '+new Date().toLocaleString('tr-TR');
+    head.append(b,info);
+    (view.querySelector('.container')||view).prepend(head);
+
+    document.documentElement.classList.add('pdf-mode');
+    document.title=title.replace(/[\\/:*?"<>|]+/g,' ').trim()+' - '+new Date().toLocaleDateString('tr-TR');
+
+    /* Grafikler resme çevrilir, böylece kesilmez */
+    if(window.echarts) view.querySelectorAll('[_echarts_instance_]').forEach(el=>{
+      if(!visible(el)) return;
+      try{
+        const chart=echarts.getInstanceByDom(el); if(!chart) return;
+        chart.resize();
+        const img=new Image(); img.className='pdf-chart-img';
+        img.src=chart.getDataURL({pixelRatio:2,backgroundColor:'#fff'});
+        el.appendChild(img); el.classList.add('pdf-img'); state.imgs.push(img);
+      }catch(e){ console.warn('PDF grafik:',e); }
+    });
+
+    /* Sayfaya sığmayan her tablo kendi genişliğine göre küçültülür */
+    view.querySelectorAll('table').forEach(t=>{
+      if(!visible(t)) return;
+      const avail=t.parentElement.clientWidth, need=t.scrollWidth;
+      if(avail>0 && need>avail+1){ state.zoomed.push([t,t.style.zoom]); t.style.zoom=(avail/need*0.99).toFixed(3); }
+    });
+    return true;
+  }
+
+  function restore(){
+    if(!state) return;
+    const s=state; state=null;
+    document.documentElement.classList.remove('pdf-mode');
+    document.getElementById('pdfHead')?.remove();
+    s.imgs.forEach(i=>{ i.parentElement?.classList.remove('pdf-img'); i.remove(); });
+    s.zoomed.forEach(([t,z])=>{ t.style.zoom=z; });
+    document.title=s.oldTitle;
+    document.querySelectorAll('[_echarts_instance_]').forEach(el=>{ try{ if(visible(el)) echarts.getInstanceByDom(el)?.resize(); }catch(e){} });
+    scrollTo(s.x,s.y);
+  }
+
+  window.exportDashboardPDF=async function(){
+    if(!prepare()){ if(!state) alert('PDF almak için önce Satış ekranını açın.'); return; }
+    try{ await Promise.all(state.imgs.map(i=>i.decode().catch(()=>{}))); }catch(e){}
+    setTimeout(()=>window.print(),100);
+  };
+  window.addEventListener('beforeprint',prepare);   /* Ctrl+P ile de aynı çıktı */
+  window.addEventListener('afterprint',restore);
+})();
 </script>
 
 
@@ -4166,13 +4228,13 @@ async function loadTkkSevk(force){
   if(tkkSevkBusy) return;
   const isFresh=tkkSevkAt && (Date.now()-Number(tkkSevkAt)) < TKK_REFRESH_MINUTES*60000;
   if(!force && tkkSevkRows.length && isFresh){ renderTkkSevkPage(); return; }
-  tkkSevkBusy=true; renderTkkSevkPage();
+  tkkSevkBusy=true; window.gtYukle?.('tkk',true); renderTkkSevkPage();
   try{ storeTkkSevk(await fetchTkkSevkSheet()); }
   catch(e){
     tkkSevkError=(e&&e.message)?e.message:String(e);
     try{ tkkSevkError+='\n\nTeşhis → '+await sheetDiagnostics(); }catch(x){}
   }
-  tkkSevkBusy=false;
+  tkkSevkBusy=false; window.gtYukle?.('tkk',false);
   renderTkkSevkPage();
   if(tkkSevkError&&tkkSevkRows.length){ const st=document.getElementById('tkkSevkStatus'); if(st) st.textContent='⚠ Google Sheets güncellenemedi; son başarılı kayıt gösteriliyor ('+(tkkSevkAt?new Date(tkkSevkAt).toLocaleString('tr-TR'):'')+')'; }
 }
@@ -4280,7 +4342,7 @@ function hideTkkPage(){
  function parse(aoa){if(!aoa?.length)throw Error('Google Sheets boş veri döndürdü.');const h=aoa[0].map(x=>String(x??'').trim().toLocaleLowerCase('tr-TR')),ix=HEAD.map(x=>h.indexOf(x.toLocaleLowerCase('tr-TR'))),missing=HEAD.filter((x,i)=>ix[i]<0);if(missing.length)throw Error('Eksik başlık(lar): '+missing.join(', '));return aoa.slice(1).filter(a=>a.some(v=>String(v??'').trim()!=='')).map(a=>{const o={};HEAD.forEach((k,i)=>o[k]=a[ix[i]]??'');o['Yıl']=String(o['Yıl']).trim();o['İL']=String(o['İL']).trim();o['İLÇE']=String(o['İLÇE']).trim();o['Satış Miktarı']=num(o['Satış Miktarı']);o.STOK=num(o.STOK);o['2027 HEDEF']=num(o['2027 HEDEF']);return o})}
  function jsonp(){return new Promise((resolve,reject)=>{const cb='tkkOzet_'+Date.now()+'_'+Math.floor(Math.random()*1e6),sc=document.createElement('script');const timer=setTimeout(()=>done(reject,Error('Google Sheets bağlantısı zaman aşımına uğradı.')),45000);function done(fn,v){clearTimeout(timer);try{delete window[cb]}catch(e){window[cb]=undefined}sc.remove();fn(v)}window[cb]=r=>{try{if(!r||r.status==='error')throw Error(r?.errors?.[0]?.detailed_message||'Google Sheets hata döndürdü.');const a=[r.table.cols.map(c=>c.label||'')].concat(r.table.rows.map(row=>(row.c||[]).map(c=>c?.v??'')));done(resolve,parse(a))}catch(e){done(reject,e)}};sc.onerror=()=>done(reject,Error('Google Sheets yanıt vermedi. Sayfanın paylaşımını kontrol edin.'));sc.src=`https://docs.google.com/spreadsheets/d/${ID}/gviz/tq?gid=${GID}&headers=1&tqx=${encodeURIComponent('out:json;responseHandler:'+cb)}&_=${Date.now()}`;document.head.appendChild(sc)})}
  async function loadGeo(){if(provinceGeo||geoBusy)return;geoBusy=true;try{const r=await fetch('https://raw.githubusercontent.com/theaiagent/turkiye_iller_geojson/main/turkiye_iller.geojson');if(!r.ok)throw Error('Harita sınır verisi alınamadı');provinceGeo=await r.json();geoError=''}catch(e){geoError='Türkiye il haritası yüklenemedi. İl seçimini aşağıdaki listeden yapabilirsiniz.'}finally{geoBusy=false;renderResults()}}
- async function load(force=false){if(busy)return;if(rows.length&&!force&&fetchedAt&&Date.now()-fetchedAt<5*60000){render();return}busy=true;render();try{rows=await jsonp();fetchedAt=Date.now();error='';try{localStorage.setItem('gubretas_tkk_sevk_ozet_v1',JSON.stringify({rows,at:fetchedAt}))}catch(e){}}catch(e){error=e.message||String(e);if(!rows.length){try{const c=JSON.parse(localStorage.getItem('gubretas_tkk_sevk_ozet_v1')||'null');if(c?.rows&&c.rows.every(r=>Object.prototype.hasOwnProperty.call(r,'İL')&&Object.prototype.hasOwnProperty.call(r,'İLÇE'))){rows=c.rows;fetchedAt=c.at}}catch(x){}}}busy=false;render();loadGeo()}
+ async function load(force=false){if(busy)return;if(rows.length&&!force&&fetchedAt&&Date.now()-fetchedAt<5*60000){render();return}busy=true;window.gtYukle?.('ozet',true);render();try{rows=await jsonp();fetchedAt=Date.now();error='';try{localStorage.setItem('gubretas_tkk_sevk_ozet_v1',JSON.stringify({rows,at:fetchedAt}))}catch(e){}}catch(e){error=e.message||String(e);if(!rows.length){try{const c=JSON.parse(localStorage.getItem('gubretas_tkk_sevk_ozet_v1')||'null');if(c?.rows&&c.rows.every(r=>Object.prototype.hasOwnProperty.call(r,'İL')&&Object.prototype.hasOwnProperty.call(r,'İLÇE'))){rows=c.rows;fetchedAt=c.at}}catch(x){}}}busy=false;window.gtYukle?.('ozet',false);render();loadGeo()}
  function filteredRows(){const regionFilter=$('tkkOzetBolge')?.value||'',stockFilter=$('tkkOzetStok')?.value||'',instFilter=$('tkkOzetKurum')?.value||'';return rows.filter(r=>(!regionFilter||norm(r['Bölge Birliği'])===norm(regionFilter))&&(!stockFilter||r['Stok Adı']===stockFilter)&&(!instFilter||r['Kurum Adı']===instFilter))}
  const allYears=()=>[...new Set(rows.filter(r=>r['Satış Miktarı']&&/^\d{4}$/.test(r['Yıl'])).map(r=>r['Yıl']))].sort();
  const years=()=>selYears.length?[...selYears].sort():allYears();
@@ -4483,10 +4545,10 @@ function hideTkkPage(){
   async function load(force){
     if(busy) return;
     if(!force&&rows.length&&Date.now()-at<REFRESH_MS) return;
-    busy=true; render();
+    busy=true; window.gtYukle?.('mkt',true); render();
     try{ store(await fetchRows()); }
     catch(e){ error='Sayfa3 verisi alınamadı: '+e.message+'\nTablonun "Bağlantıya sahip herkes görüntüleyebilir" olarak paylaşıldığını kontrol edin ya da "Dosyadan yükle" ile Sayfa3\'ün CSV/Excel dosyasını seçin.'; }
-    busy=false; render();
+    busy=false; window.gtYukle?.('mkt',false); render();
   }
   async function loadFile(file){
     if(!file) return;
@@ -4864,10 +4926,10 @@ th.frz{z-index:6}
   async function load(force){
     if(busy) return;
     if(!force&&DB.rows.length&&Date.now()-at<REFRESH_MS) return;
-    busy=true; render();
+    busy=true; window.gtYukle?.('sip',true); render();
     try{ save(await fetchRows()); }
     catch(e){ error='Sipariş verisi alınamadı: '+e.message+'\nTablonun "Bağlantıya sahip herkes görüntüleyebilir" olarak paylaşıldığını kontrol edin ya da "Dosyadan yükle" ile sekmenin CSV/Excel dosyasını seçin.'; }
-    busy=false; render();
+    busy=false; window.gtYukle?.('sip',false); render();
   }
   async function loadFile(file){
     if(!file) return;
@@ -5089,5 +5151,29 @@ th.frz{z-index:6}
 })();
 </script>
 
+<style id="gt-loader-style">
+#gtLoader{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:100000;display:none;flex-direction:column;align-items:center;gap:12px;background:rgba(255,255,255,.96);padding:24px 34px;border-radius:16px;box-shadow:0 12px 40px rgba(16,24,40,.22);pointer-events:none;font-size:14px;font-weight:700;color:#1d2939;white-space:nowrap}
+#gtLoader.acik{display:flex}
+#gtLoader img{width:72px;height:72px;animation:gtDon 1.2s linear infinite}
+@keyframes gtDon{to{transform:rotate(360deg)}}
+</style>
+<div id="gtLoader" role="status" aria-live="polite"><img src="data:image/png;base64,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" alt=""><span>Veriler yükleniyor…</span></div>
+<script id="gt-loader">
+(function(){
+  /* Hangi veri hangi ekranı etkiliyor (Dashboard bilerek yok) */
+  const EKRAN={ana:['budgetPageContent','balancePageContent','consumptionPageContent','livePageContent'],
+    tkk:['tkkPageContent','balancePageContent'],ozet:['tkkSevkOzetPage'],mkt:['mktPageContent'],sip:['sipPageContent']};
+  const aktif=new Set();
+  function guncelle(){
+    const goster=[...aktif].some(k=>EKRAN[k].some(id=>document.getElementById(id)?.getClientRects().length));
+    document.getElementById('gtLoader').classList.toggle('acik',goster);
+  }
+  window.gtYukle=function(key,on){
+    if(on){ aktif.add(key); guncelle(); }
+    else setTimeout(()=>{ aktif.delete(key); guncelle(); },500); /* çok hızlı yüklemede de görünsün */
+  };
+  setInterval(guncelle,200); /* ekran değiştirilince de güncellenir */
+})();
+</script>
 </body>
 </html>
