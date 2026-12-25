@@ -822,7 +822,6 @@ async function fetchSheetWorkbookSheet(url) {
         updateUploadProgress(10, 'Excel verisi çözümleniyor...');
         await new Promise(r => setTimeout(r, 0));
         const wb = XLSX.read(buf, { type: 'array', dense: true });
-        try { if (typeof captureTkkSevkFromWorkbook === 'function') captureTkkSevkFromWorkbook(wb); } catch (e) { console.warn('Sayfa2 okunamadı', e); }
         const name = wb.SheetNames.find(n => sheetHasHeaders(wb.Sheets[n]));
         if (!name) throw new Error('Beklenen başlıkları içeren sayfa bulunamadı');
         return { sheet: wb.Sheets[name], source: 'xlsx' };
@@ -991,7 +990,6 @@ async function syncFromFile(file) {
     let wb;
     if (/\.csv$/i.test(file.name)) wb = XLSX.read(await file.text(), { type: 'string', raw: true, dense: true });
     else wb = XLSX.read(await file.arrayBuffer(), { type: 'array', dense: true });
-    try { if (typeof captureTkkSevkFromWorkbook === 'function') captureTkkSevkFromWorkbook(wb); } catch (e) {}
     const name = wb.SheetNames.find(n => sheetHasHeaders(wb.Sheets[n]));
     if (!name) throw new Error('Beklenen başlıkları içeren sayfa bulunamadı.');
     await syncFromSheet({ refreshUI: true, fileFetched: { sheet: wb.Sheets[name], source: /\.csv$/i.test(file.name) ? 'csv' : 'xlsx' } });
@@ -3759,7 +3757,7 @@ function exportDashboardPDF(){
 /* ===== TKK SİPARİŞ SEVK BAKİYE (Google Sheets → "Sayfa2") ===== */
 const TKK_MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
 let tkkSevkCols={months:[],yil:false,donem:false,orig:false}; /* sayfada bulunan sütunlar */
-const TKK_STORE_KEY='gubretas_tkk_sevk_v3';
+const TKK_STORE_KEY='gubretas_tkk_sevk_v4';
 let tkkSevkRows=[], tkkSevkAt=null, tkkSevkBusy=false, tkkSevkError='';
 (function(){ try{ const o=JSON.parse(localStorage.getItem(TKK_STORE_KEY)||'null'); if(o&&Array.isArray(o.rows)&&o.cols){ tkkSevkRows=o.rows; tkkSevkCols=o.cols; tkkSevkAt=o.at||null; } }catch(e){} })();
 
@@ -3866,8 +3864,8 @@ async function uploadTkkSevkFile(file){
   }catch(e){ tkkSevkError='Dosya okunamadı: '+((e&&e.message)?e.message:e); }
   renderTkkSevkPage();
 }
-const TKK_GID_KEY='gubretas_tkk_gid';
-const TKK_GID_DEFAULT='851658111'; /* Sayfa2 sekmesinin gid numarası */
+const TKK_GID_KEY='gubretas_tkk_gid_v2';
+const TKK_GID_DEFAULT='2007221816'; /* Sayfa2 sekmesinin gid numarası */
 function getTkkGid(){ try{ return localStorage.getItem(TKK_GID_KEY)||TKK_GID_DEFAULT; }catch(e){ return TKK_GID_DEFAULT; } }
 function parseTkkGidInput(v){ const t=String(v||'').trim(); const m=t.match(/gid=(\d+)/)||t.match(/^(\d+)$/); return m?m[1]:''; }
 async function tkkTryCsv(u,label,attempts){
@@ -3881,8 +3879,8 @@ async function tkkTryCsv(u,label,attempts){
     return parseTkkSevkAOA(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''}));
   }catch(e){ attempts.push(label+': '+(e&&e.message?e.message:e)); return null; }
 }
-const TKK_SHEET_URL_KEY='gubretas_tkk_sheet_url';
-const TKK_SHEET_URL_DEFAULT='https://docs.google.com/spreadsheets/d/1t_SQXnZzJknCXTkuYF4mqCd_WNDzJfi3mlTHQsiM_W0/edit?gid=851658111#gid=851658111';
+const TKK_SHEET_URL_KEY='gubretas_tkk_sheet_url_v2';
+const TKK_SHEET_URL_DEFAULT='https://docs.google.com/spreadsheets/d/1tXn6DpQjNCFHj6b3QfyNyJSCZD2wWTgJ0_R6IzGdIWk/edit?gid=2007221816#gid=2007221816';
 function getTkkSheetUrl(){
   let v=''; try{ v=localStorage.getItem(TKK_SHEET_URL_KEY)||''; }catch(e){}
   return v||TKK_SHEET_URL_DEFAULT;
