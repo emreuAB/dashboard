@@ -5175,5 +5175,136 @@ th.frz{z-index:6}
   setInterval(guncelle,200); /* ekran değiştirilince de güncellenir */
 })();
 </script>
+<!-- TKK AYLIK SİPARİŞ / SEVK / BAKİYE TABLOSU: bu bloğun tamamını </body> etiketinin hemen üstüne yapıştırın -->
+<style>
+.tkka{display:grid;gap:14px}
+.tkka table{border-collapse:collapse;width:100%;font:12px Calibri,Arial,sans-serif;color:#000}
+.tkka th,.tkka td{border:1px solid #a6a6a6;padding:4px 6px;text-align:right;white-space:nowrap}
+.tkka th{text-align:center;background:#305496;color:#fff}
+.tkka th.g{background:#70ad47}.tkka th.t{background:#e00000}
+.tkka th.ttl{background:#fff;color:#000;font-size:16px;padding:10px}
+.tkka td:first-child{text-align:left;font-weight:700}
+.tkka td.tc{background:#fff2e8}
+.tkka td.neg{color:#c00000}
+.tkka tr.top td{background:#fff2cc;font-weight:800}
+.tkka tr.kum td{background:#a9d08e;font-weight:800}
+</style>
+<script>
+(function(){
+  const norm=v=>String(v??'').replace(/\s+/g,' ').trim().toLocaleLowerCase('tr');
+  const toplam=s=>/^(genel\s*)?toplam$/i.test(s);
+
+  /* Aylık orijinal: ay "Termin" (AB), miktar "Orijinal Talep Miktarı" (AC) sütunundan */
+  const sade=v=>norm(v).replace(/ı/g,'i').replace(/ğ/g,'g').replace(/ü/g,'u').replace(/ş/g,'s');
+  function terminAyi(v){
+    const s=String(v??'').trim(); let m;
+    if(!s) return -1;
+    if((m=s.match(/^Date\(\d+,\s*(\d+)/))) return +m[1];            /* Google tarih: ay 0'dan başlar */
+    if((m=s.match(/^\d{4}-(\d{1,2})/))) return +m[1]-1;
+    if((m=s.match(/^\d{1,2}[.\/]\s*(\d{1,2})[.\/]\s*\d{2,4}/))) return +m[1]-1;
+    if(/^\d{5}(\.\d+)?$/.test(s)) return new Date(Date.UTC(1899,11,30)+Math.floor(+s)*864e5).getUTCMonth();
+    if(/^\d{1,2}$/.test(s)) return +s>=1&&+s<=12?+s-1:-1;
+    const t=sade(s);
+    return TKK_MONTHS.findIndex(a=>new RegExp('(^|[^a-zçö])'+sade(a).slice(0,3)).test(t));
+  }
+
+  const parse=window.parseTkkSevkAOA;
+  window.parseTkkSevkAOA=function(aoa){
+    const rows=parse(aoa);
+    const hi=aoa.findIndex(r=>r.some(c=>norm(c)==='stok cinsi'));
+    const h=aoa[hi].map(norm);
+    const iT=h.indexOf('termin');
+    if(iT<0) return rows;
+    const iS=h.indexOf('stok cinsi'), iB=h.indexOf('tkk bölge birliği');
+    let k=0, son='';
+    aoa.slice(hi+1).forEach(r=>{
+      if(!r) return;
+      const stok=tkkStokAdi(r[iS]);
+      if(iB>=0&&String(r[iB]??'').trim()) son=String(r[iB]).trim();
+      const birlik=iB>=0?(String(r[iB]??'').trim()||(stok?son:'')):'';
+      if(!stok||toplam(stok)||toplam(birlik)) return;
+      const x=rows[k++]; if(!x) return;
+      const ay=terminAyi(r[iT]);
+      x.mo=Array(12).fill(0);
+      if(ay>=0) x.mo[ay]=x.orig;
+      else if(x.orig) x.terminYok=String(r[iT]??'').trim()||'(boş)';
+    });
+    return rows;
+  };
+
+  const yeni=()=>({o:null,g:0,s:0});
+  const ekle=(a,b)=>{ if(b.o!==null) a.o=(a.o||0)+b.o; a.g+=b.g; a.s+=b.s; return a; };
+  const topla=list=>list.reduce(ekle,yeni());
+  const yuzde=(a,b)=>b?'%'+Math.round(a/b*100).toLocaleString('tr-TR'):'-';
+
+  /* Güncel = "Ay Sipariş", Sevk = "Ay Sevk" sütunu */
+  function hucre(x,cls){
+    const fark=x.o===null?null:x.g-x.o, bak=x.g-x.s;
+    const td=(v,neg)=>`<td class="${cls}${neg?' neg':''}">${v}</td>`;
+    return td(x.o===null?'-':tkkFmt(x.o))+td(tkkFmt(x.g))+
+      td(fark===null?'-':tkkFmt(fark),fark<0)+td(x.o===null?'-':yuzde(x.g,x.o))+
+      td(tkkFmt(x.s))+td(tkkFmt(bak),bak<0)+td(yuzde(x.s,x.g));
+  }
+
+  function tablo(liste,aylar,blok,donem,baslik){
+    const uc=aylar.slice(blok*3,blok*3+3);
+    const toplamAylar=blok?aylar:uc; /* 2. blokta yarıyıl toplamı */
+    const ceyrek=(donem==='Sonbahar'?3:1);
+    const ad=blok?(donem==='Sonbahar'?'2':'1')+'. Yarıyıl Toplam':ceyrek+'. Çeyrek Toplam';
+    /* Toplam sütununda aylık orijinal yoksa "Orijinal Talep Miktarı" kullanılır */
+    const toplamHucre=a=>{
+      const x=topla(toplamAylar.map(i=>a.ay[i]));
+      if(x.o===null&&blok&&tkkSevkCols.orig) x.o=a.orig;
+      return x;
+    };
+    const satir=(etiket,a,cls)=>`<tr class="${cls}"><td>${tkkEsc(etiket)}</td>${uc.map(i=>hucre(a.ay[i],'')).join('')}${hucre(toplamHucre(a),'tc')}</tr>`;
+    const genel={ay:{},orig:liste.reduce((t,a)=>t+a.orig,0)};
+    aylar.forEach(i=>genel.ay[i]=topla(liste.map(a=>a.ay[i])));
+    /* Kümülatif: dönem başından o aya kadar */
+    const kum={ay:{},orig:genel.orig};
+    aylar.reduce((t,i)=>{ ekle(t,genel.ay[i]); kum.ay[i]={...t}; return t; },yeni());
+    const kumToplam=topla(aylar.slice(0,blok*3+3).map(i=>genel.ay[i]));
+    if(kumToplam.o===null&&blok&&tkkSevkCols.orig) kumToplam.o=genel.orig;
+    const alt=['Orijinal','Güncel','Fark','%','Sevk','Bakiye','% Sevk'];
+    const basliklar=uc.map((i,n)=>[TKK_MONTHS[i],n===1?'g':'']).concat([[ad,'t']]);
+    return `<div class="tkk-wrap"><table><thead>
+      <tr><th class="ttl" colspan="29">${tkkEsc(baslik)}</th></tr>
+      <tr><th rowspan="2">Ürünler</th>${basliklar.map(([t,c])=>`<th class="${c}" colspan="7">${t}</th>`).join('')}</tr>
+      <tr>${basliklar.map(([,c])=>alt.map(t=>`<th class="${c}">${t}</th>`).join('')).join('')}</tr></thead>
+      <tbody>${liste.map(a=>satir(a.stok,a,'')).join('')}${satir('Toplam',genel,'top')}
+      <tr class="kum"><td>Kümülatif Toplam</td>${uc.map(i=>hucre(kum.ay[i],'')).join('')}${hucre(kumToplam,'')}</tr></tbody></table></div>`;
+  }
+
+  function donemTablolari(donem){
+    const aylar=donem==='İlkbahar'?[0,1,2,3,4,5]:[6,7,8,9,10,11];
+    const map=new Map();
+    tkkFilteredRows().filter(r=>!r.donem||r.donem===donem).forEach(r=>{
+      let a=map.get(r.stok);
+      if(!a){ a={stok:r.stok,orig:0,ay:{}}; aylar.forEach(i=>a.ay[i]=yeni()); map.set(r.stok,a); }
+      a.orig+=Number(r.orig)||0;
+      aylar.forEach(i=>ekle(a.ay[i],{o:r.mo&&r.mo[i]!==null?r.mo[i]:null,g:r.m[i].s,s:r.m[i].v}));
+    });
+    if(!map.size) return '';
+    const liste=[...map.values()].sort((a,b)=>a.stok.localeCompare(b.stok,'tr',{numeric:true}));
+    const yil=tkkFilter.yil||'';
+    const baslik=`${yil} TKK ${donem.toLocaleUpperCase('tr')} - SİPARİŞ & SEVK & BAKİYE`;
+    return tablo(liste,aylar,0,donem,baslik)+tablo(liste,aylar,1,donem,baslik);
+  }
+
+  const ciz=window.renderTkkSevkTable;
+  window.renderTkkSevkTable=function(){
+    ciz.apply(this,arguments);
+    const alan=document.querySelector('#tkkSevkTableHost .tkk-compare'); /* ÜRÜN BAZLI raporun bulunduğu bölüm */
+    if(!alan) return;
+    const donemler=tkkFilter.donem?[tkkFilter.donem]:['İlkbahar','Sonbahar'];
+    const kutu=document.createElement('div');
+    kutu.className='tkka';
+    const eksik=tkkFilteredRows().filter(r=>r.terminYok);
+    const uyari=eksik.length?`<div class="tkk-error">Termin ayı okunamadığı için aylara dağıtılamayan orijinal miktar: ${tkkFmt(eksik.reduce((t,r)=>t+r.orig,0))} (Termin değeri: ${tkkEsc([...new Set(eksik.map(r=>r.terminYok))].slice(0,5).join(', '))})</div>`:'';
+    kutu.innerHTML=uyari+donemler.map(donemTablolari).join('');
+    alan.prepend(kutu);
+  };
+})();
+</script>
 </body>
 </html>
