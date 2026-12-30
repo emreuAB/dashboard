@@ -379,6 +379,8 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
         <div class="budget-list-card"><div id="budgetManagerPage"></div></div>
         <div class="budget-list-card"><div id="budgetIlPage"></div></div>
         <div class="budget-list-card hidden" id="budgetCariCard"><div id="budgetCariPage"></div></div>
+        <div class="budget-list-card"><div id="budgetAyButcePage"></div></div>
+        <div class="budget-list-card"><div id="budgetAySatisPage"></div></div>
       </div>
 
       <div id="tkkPageContent" class="hidden"></div>
@@ -2285,6 +2287,27 @@ function renderBudgetRealizationPage(){
     cariCard.classList.add('hidden');
     document.getElementById('budgetCariPage').innerHTML='';
   }
+  budgetMonthPivot('budgetAyButcePage','Yıllara ve Aylara Göre Bütçe','Bütçe',rows,years);
+  budgetMonthPivot('budgetAySatisPage','Yıllara ve Aylara Göre Satış','Satış',rows,years);
+}
+/* Yıl x Ay özet tablosu (alan: 'Bütçe' veya 'Satış') */
+function budgetMonthPivot(targetId,title,field,rows,years){
+  const el=document.getElementById(targetId); if(!el)return;
+  const AYLAR=['OCAK','ŞUBAT','MART','NİSAN','MAYIS','HAZİRAN','TEMMUZ','AĞUSTOS','EYLÜL','EKİM','KASIM','ARALIK'];
+  const map={}, used=new Set(), yearSet=new Set(years);
+  rows.forEach(r=>{
+    const y=String(r['Yıl']??'').trim(); if(!yearSet.has(y))return;
+    let ay=normAy(r['Ay']); if(!AYLAR.includes(ay)) ay='DİĞER';
+    /* Bütçe ve satış tabloları aynı ay sütunlarını gösterir */
+    if((Number(r['Bütçe'])||0)!==0||(Number(r['Satış'])||0)!==0) used.add(ay);
+    (map[y]||(map[y]={}))[ay]=(map[y][ay]||0)+(Number(r[field])||0);
+  });
+  const months=[...AYLAR,'DİĞER'].filter(a=>used.has(a));
+  const cell=v=>`<td>${v?fmt(v):''}</td>`;
+  const sum=a=>a.reduce((t,v)=>t+v,0);
+  const body=years.map(y=>{const v=months.map(a=>map[y]?.[a]||0);return `<tr><td>${y}</td>${v.map(cell).join('')}<td><strong>${fmt(sum(v))}</strong></td></tr>`;}).join('');
+  const tot=months.map(a=>sum(years.map(y=>map[y]?.[a]||0)));
+  el.innerHTML=`<div class="budget-list-title">${title}</div><div class="budget-list-subtitle">Seçili filtrelere göre yıl ve ay toplamları</div><table class="budget-table"><thead><tr><th>Yıllar</th>${months.map(a=>`<th>${a}</th>`).join('')}<th>Genel Toplam</th></tr></thead><tbody>${months.length?body+`<tr class="budget-total"><td>Genel Toplam</td>${tot.map(cell).join('')}<td>${fmt(sum(tot))}</td></tr>`:`<tr><td colspan="2" style="text-align:center;color:#98a2b3">Veri bulunamadı.</td></tr>`}</tbody></table>`;
 }
 let currentSalesBalanceExport=[];
 function salesBalanceFilteredRows(){
