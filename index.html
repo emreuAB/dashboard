@@ -433,13 +433,13 @@ body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica N
           </div>
           <div class="live-nav">
             <button class="btn btn-sm btn-secondary" onclick="liveShiftMonth(-1)" title="Önceki ay">‹</button>
-            <select id="liveMonth" onchange="liveMonthChanged()"></select>
-            <select id="liveYear" onchange="liveMonthChanged()"></select>
+            <select id="liveYear" onchange="liveYearChanged()"></select>
             <button class="btn btn-sm btn-secondary" onclick="liveShiftMonth(1)" title="Sonraki ay">›</button>
             <button class="btn btn-sm btn-secondary" onclick="liveGoLatest()">Son sevk ayı</button>
             <button class="btn btn-sm btn-secondary" onclick="renderLiveSalesPage()">↻ Yenile</button>
           </div>
         </div>
+        <div class="live-months" id="liveMonthChips"></div>
         <div class="budget-kpi-grid" id="liveKpiGrid"></div>
         </div>
         <div class="live-card"><div id="liveCalendar"></div></div>
@@ -2886,7 +2886,7 @@ const LIVE_MONTHS=['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','A
 const LIVE_DOW=['Pzt','Sal','Çar','Per','Cum','Cmt','Paz'];
 const LIVE_DAYNAMES=['Pazar','Pazartesi','Salı','Çarşamba','Perşembe','Cuma','Cumartesi'];
 const LIVE_DIMS=[['Ürün Adı','Ürün Adı'],['Ürün','Ürün Grubu'],['Ürün Grubu','Alt Grup'],['Cari Hesap Adı','Cari Hesap'],['İl','İl'],['Bölge','Bölge'],['Yönetici','Yönetici'],['TKK Bölge','TKK Bölge'],['Dağıtım Kanalı','Dağıtım Kanalı'],['KOOPERATİF ADI','Kooperatif']];
-let liveYear=null, liveMonth=null, liveSelDays=new Set(), liveDim='Ürün Adı', liveDayRows={}, liveMonthRows=[];
+let liveYear=null, liveSel=new Set(), liveSelDays=new Set(), liveDim='Ürün Adı', liveDayRows={}, liveMonthRows=[];
 const _liveDateCache=new WeakMap();
 const liveEsc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const livePad=n=>String(n).padStart(2,'0');
@@ -2933,24 +2933,43 @@ function setLiveFilterMode(on){
   LIVE_HIDE_IDS.forEach(id=>{ const g=document.getElementById(id)?.closest('.filter-group'); if(g) g.classList.toggle('cal-hide',!!on); });
   const fb=document.querySelector('.filters'); if(fb) fb.classList.toggle('live-red',!!on);
 }
-function liveFillSelects(years){
-  const ys=document.getElementById('liveYear'), ms=document.getElementById('liveMonth');
+/* Seçili aylar 'YYYY-AA' anahtarıyla tutulur; farklı yıllardan aylar birlikte seçilebilir. */
+const liveYM=(y,m)=>y+'-'+livePad(m);
+function liveSelMonths(){ return [...liveSel].sort(); }
+function liveMonthName(k){ return LIVE_MONTHS[+k.slice(5,7)-1]+' '+k.slice(0,4); }
+function livePeriodLabel(){
+  const by={}; liveSelMonths().forEach(k=>(by[k.slice(0,4)]||(by[k.slice(0,4)]=[])).push(+k.slice(5,7)));
+  return Object.entries(by).map(([y,ms])=>{
+    const run=ms.length>2&&ms[ms.length-1]-ms[0]===ms.length-1;
+    const names=ms.length===12?'Tüm yıl':run?LIVE_MONTHS[ms[0]-1]+'–'+LIVE_MONTHS[ms[ms.length-1]-1]:ms.map(m=>LIVE_MONTHS[m-1]).join(', ');
+    return names+' '+y;
+  }).join(' + ');
+}
+function liveFillSelects(years,dataMonths){
+  const ys=document.getElementById('liveYear');
   if(!years.includes(liveYear)) years=[...years,liveYear].sort();
   ys.innerHTML=years.map(y=>`<option value="${y}">${y}</option>`).join('');
-  ms.innerHTML=LIVE_MONTHS.map((n,i)=>`<option value="${i+1}">${n}</option>`).join('');
-  ys.value=String(liveYear); ms.value=String(liveMonth);
+  ys.value=String(liveYear);
+  document.getElementById('liveMonthChips').innerHTML=LIVE_MONTHS.map((n,i)=>{
+    const k=liveYM(liveYear,i+1), on=liveSel.has(k);
+    return `<button type="button" class="lm${on?' on':''}${dataMonths.has(k)?'':' nodata'}" aria-pressed="${on}" onclick="liveToggleMonth(${i+1})">${n}</button>`;
+  }).join('')+'<button type="button" class="lm all" onclick="liveWholeYear()">Tüm yıl</button>';
 }
+function liveToggleMonth(m){
+  const k=liveYM(liveYear,m);
+  if(liveSel.has(k)){ if(liveSel.size===1) return; liveSel.delete(k); } else liveSel.add(k);
+  renderLiveSalesPage();
+}
+function liveWholeYear(){ liveSel=new Set(LIVE_MONTHS.map((_,i)=>liveYM(liveYear,i+1))); liveSelDays.clear(); renderLiveSalesPage(); }
+function liveOnlyMonth(y,m){ liveYear=y; liveSel=new Set([liveYM(y,m)]); liveSelDays.clear(); }
 function liveShiftMonth(d){
   if(liveYear===null){ renderLiveSalesPage(); return; }
-  let m=liveMonth+d, y=liveYear; if(m<1){m=12;y--;} if(m>12){m=1;y++;}
-  liveYear=y; liveMonth=m; liveSelDays.clear(); renderLiveSalesPage();
+  const keys=liveSelMonths(), k=d<0?keys[0]:keys[keys.length-1];
+  let y=+k.slice(0,4), m=+k.slice(5,7)+d; if(m<1){m=12;y--;} if(m>12){m=1;y++;}
+  liveOnlyMonth(y,m); renderLiveSalesPage();
 }
-function liveMonthChanged(){
-  liveYear=parseInt(document.getElementById('liveYear').value,10);
-  liveMonth=parseInt(document.getElementById('liveMonth').value,10);
-  liveSelDays.clear(); renderLiveSalesPage();
-}
-function liveGoLatest(){ const l=liveLatestYM(); if(l){ liveYear=l[0]; liveMonth=l[1]; liveSelDays.clear(); } renderLiveSalesPage(); }
+function liveYearChanged(){ liveYear=parseInt(document.getElementById('liveYear').value,10); renderLiveSalesPage(); }
+function liveGoLatest(){ const l=liveLatestYM(); if(l) liveOnlyMonth(l[0],l[1]); renderLiveSalesPage(); }
 function liveSelectDay(iso){
   if(liveSelDays.has(iso)) liveSelDays.delete(iso); else liveSelDays.add(iso);
   renderLiveSalesPage();
@@ -2969,10 +2988,11 @@ function renderLiveSalesPage(){
     grid.innerHTML='<div style="grid-column:1/-1;background:#fff7e6;border:1px solid #ffd591;border-radius:12px;padding:16px 18px;color:#7a4a00"><strong>Bu veride "Satış Tarihi" sütunu yok ya da tarihler okunamadı.</strong><br>Google Sheets tablosunda "Satış Tarihi" başlığı ve GG.AA.YYYY biçiminde (örn. 13.11.2026) tarihler bulunmalı; Admin ekranından veriyi yeniden çekin.</div>';
     cal.innerHTML=''; det.innerHTML=''; return;
   }
-  if(liveYear===null){ const l=liveLatestYM(); liveYear=l[0]; liveMonth=l[1]; }
-  liveFillSelects(years);
-  const prefix=liveYear+'-'+livePad(liveMonth)+'-';
-  const rows=liveFiltered().filter(r=>{ const d=parseSaleDate(r); return d&&d.startsWith(prefix)&&(Number(r['Satış'])||0)!==0; });
+  if(liveYear===null){ const l=liveLatestYM(); liveOnlyMonth(l[0],l[1]); }
+  const sold=liveFiltered().filter(r=>parseSaleDate(r)&&(Number(r['Satış'])||0)!==0);
+  liveFillSelects(years,new Set(sold.map(r=>parseSaleDate(r).slice(0,7))));
+  const months=liveSelMonths(), period=livePeriodLabel();
+  const rows=sold.filter(r=>liveSel.has(parseSaleDate(r).slice(0,7)));
   liveMonthRows=rows; liveDayRows={};
   const byDay={};
   rows.forEach(r=>{
@@ -2983,7 +3003,7 @@ function renderLiveSalesPage(){
     (liveDayRows[d]||(liveDayRows[d]=[])).push(r);
   });
   [...liveSelDays].forEach(d=>{ if(!liveDayRows[d]) liveSelDays.delete(d); });
-  const dim=new Date(liveYear,liveMonth,0).getDate();
+  const dim=months.reduce((a,k)=>a+new Date(+k.slice(0,4),+k.slice(5,7),0).getDate(),0);
   /* Gün seçiliyse özet kutuları yalnızca seçili günlere göre hesaplanır */
   const selKeys=[...liveSelDays].filter(d=>byDay[d]).sort();
   const hasSel=selKeys.length>0;
@@ -2993,19 +3013,23 @@ function renderLiveSalesPage(){
   const best=dayKeys.slice().sort((a,b)=>Math.abs(byDay[b].sales)-Math.abs(byDay[a].sales))[0];
   const prodMap={}; kRows.forEach(r=>{ const n=String(r['Ürün Adı']??'').trim()||'(Boş)'; prodMap[n]=(prodMap[n]||0)+(Number(r['Satış'])||0); });
   const topProd=Object.entries(prodMap).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]))[0];
-  const kPre=hasSel?'SEÇİLİ '+selKeys.length+' GÜN':'AYLIK';
-  info.textContent=`${LIVE_MONTHS[liveMonth-1]} ${liveYear} | Sevk kaydı: ${fmt(kRows.length)} | Sevk yapılan gün: ${dayKeys.length}${hasSel?' (seçili günler)':''}`;
+  const kPre=hasSel?'SEÇİLİ '+selKeys.length+' GÜN':months.length>1?months.length+' AY':'AYLIK';
+  info.textContent=`${period} | Sevk kaydı: ${fmt(kRows.length)} | Sevk yapılan gün: ${dayKeys.length}${hasSel?' (seçili günler)':''}`;
   grid.innerHTML=
     `<div class="kpi"><div class="kpi-label">${kPre} TOPLAM SEVK</div><div class="kpi-value">${liveFmt(total)}</div><div class="kpi-sub">${fmt(kRows.length)} satış kaydı</div></div>`+
     `<div class="kpi"><div class="kpi-label">SEVK YAPILAN GÜN</div><div class="kpi-value">${dayKeys.length} / ${dim}</div><div class="kpi-sub">${dayKeys.length?'Günlük ortalama: '+liveFmt(total/dayKeys.length):'-'}</div></div>`+
     `<div class="kpi"><div class="kpi-label">EN YÜKSEK SEVK GÜNÜ</div><div class="kpi-value">${best?liveFmt(byDay[best].sales):'-'}</div><div class="kpi-sub">${best?best.slice(8)+'.'+best.slice(5,7)+'.'+best.slice(0,4):'-'}</div></div>`+
     `<div class="kpi"><div class="kpi-label">EN ÇOK SEVK EDİLEN ÜRÜN</div><div class="kpi-value" style="font-size:16px">${topProd?liveEsc(topProd[0]):'-'}</div><div class="kpi-sub">${topProd?liveFmt(topProd[1])+(total?' • Pay: %'+Math.round(topProd[1]/total*100):''):'-'}</div></div>`;
 
-  const off=(new Date(liveYear,liveMonth-1,1).getDay()+6)%7;
-  const cells=[]; for(let i=0;i<off;i++) cells.push(null); for(let d=1;d<=dim;d++) cells.push(d); while(cells.length%7) cells.push(null);
   const maxAbs=Math.max(1,...Object.values(byDay).map(b=>Math.abs(b.sales)));
   const now=new Date(), todayIso=now.getFullYear()+'-'+livePad(now.getMonth()+1)+'-'+livePad(now.getDate());
-  let html=`<div class="lc-title">${LIVE_MONTHS[liveMonth-1]} ${liveYear} Sevk Takvimi</div><div class="lc-sub">Gün hücrelerine tıklayarak satış detayını görebilirsiniz; birden fazla gün seçebilirsiniz (seçili güne tekrar tıklayınca seçim kalkar). Renk koyuluğu günlük satış tutarını gösterir.</div><div class="lc-grid">`;
+  let html=`<div class="lc-title">${period} Sevk Takvimi</div><div class="lc-sub">Gün hücrelerine tıklayarak satış detayını görebilirsiniz; birden fazla gün seçebilirsiniz (seçili güne tekrar tıklayınca seçim kalkar). Renk koyuluğu günlük satış tutarını gösterir.</div>`;
+  months.forEach(key=>{
+  const y=+key.slice(0,4), mo=+key.slice(5,7), prefix=key+'-';
+  const off=(new Date(y,mo-1,1).getDay()+6)%7, mdays=new Date(y,mo,0).getDate();
+  const cells=[]; for(let i=0;i<off;i++) cells.push(null); for(let d=1;d<=mdays;d++) cells.push(d); while(cells.length%7) cells.push(null);
+  const mTot=Object.keys(byDay).filter(d=>d.startsWith(prefix)).reduce((a,d)=>a+byDay[d].sales,0);
+  html+='<div class="lc-month">'+(months.length>1?`<div class="lc-subtitle">${liveMonthName(key)} — Toplam: ${liveFmt(mTot)}</div>`:'')+'<div class="lc-grid">';
   html+=LIVE_DOW.map(n=>`<div class="lc-h">${n}</div>`).join('')+'<div class="lc-h">Hafta Toplamı</div>';
   for(let w=0;w<cells.length/7;w++){
     let wk=0, wkCount=0;
@@ -3022,7 +3046,8 @@ function renderLiveSalesPage(){
     }
     html+=`<div class="lc-cell lc-week"><div class="lc-n">${wkCount} gün</div><div class="lc-v">${wkCount?liveFmt(wk):'-'}</div></div>`;
   }
-  html+='</div>';
+  html+='</div></div>';
+  });
   cal.innerHTML=html;
   renderLiveDayDetail();
 }
@@ -3036,8 +3061,8 @@ function renderLiveDayDetail(){
   const total=list.reduce((a,r)=>a+(Number(r['Satış'])||0),0);
   let title;
   if(selDays.length===1){ const sel=selDays[0]; const dt=new Date(+sel.slice(0,4),+sel.slice(5,7)-1,+sel.slice(8)); title=`${+sel.slice(8)} ${LIVE_MONTHS[dt.getMonth()]} ${dt.getFullYear()} ${LIVE_DAYNAMES[dt.getDay()]}`; }
-  else if(selDays.length>1){ title=`${selDays.map(d=>+d.slice(8)).join(', ')} ${LIVE_MONTHS[liveMonth-1]} ${liveYear} — ${selDays.length} gün seçili`; }
-  else title=`${LIVE_MONTHS[liveMonth-1]} ${liveYear} — Tüm ay`;
+  else if(selDays.length>1){ title=`${selDays.map(d=>d.slice(8)+'.'+d.slice(5,7)).join(', ')} — ${selDays.length} gün seçili`; }
+  else title=`${livePeriodLabel()} — ${liveSel.size>1?liveSel.size+' ay':'Tüm ay'}`;
   const map={};
   list.forEach(r=>{ const n=String(r[liveDim]??'').trim()||'(Boş)'; const m=map[n]||(map[n]={s:0,c:0}); m.s+=Number(r['Satış'])||0; m.c++; });
   const brk=Object.entries(map).sort((a,b)=>Math.abs(b[1].s)-Math.abs(a[1].s));
@@ -3049,7 +3074,7 @@ function renderLiveDayDetail(){
   el.innerHTML=
     `<div class="lc-dayhead"><div><div class="lc-title">${title}</div><div class="lc-sub" style="margin-bottom:0">Toplam satış: <strong>${liveFmt(total)}</strong> • ${fmt(list.length)} kayıt${selDays.length?'':' • Günlere tıklayarak detayı görün (birden fazla gün seçebilirsiniz)'}</div></div>`+
     `<div class="lc-ctrl"><label style="font-size:12px;color:#667085">Kırılım</label><select onchange="liveSetDim(this.value)">${LIVE_DIMS.map(([k,l])=>`<option value="${k}"${k===liveDim?' selected':''}>${l}</option>`).join('')}</select>${selDays.length?'<button class="btn btn-sm btn-secondary" onclick="liveClearDays()">Seçimi temizle ('+selDays.length+' gün)</button>':''}</div></div>`+
-    `<div class="lc-subtitle">${LIVE_MONTHS[liveMonth-1]} ${liveYear} — Günlük Toplam Sevk</div><div id="liveDayChart" style="height:270px;margin-bottom:14px"></div>`+
+    `<div class="lc-subtitle">${livePeriodLabel()} — ${liveSel.size>1?'Aylık':'Günlük'} Toplam Sevk</div><div id="liveDayChart" style="height:270px;margin-bottom:14px"></div>`+
     `<div class="lc-subtitle">${dimLabel} bazında satış</div><div style="overflow:auto"><table class="live-table" id="liveBrkTable"><thead><tr><th>${dimLabel}</th><th>Satış</th><th>Pay</th><th>Kayıt</th></tr></thead><tbody>${brkRows}</tbody></table></div>`+
     `<div class="lc-subtitle">Satış kayıtları${sorted.length>LIMIT?` (en yüksek ${LIMIT} kayıt gösteriliyor)`:''}</div><div style="overflow:auto;max-height:420px"><table class="live-table" id="liveRowsTable"><thead><tr><th>Satış Tarihi</th><th>Ürün Adı</th><th>Cari Hesap</th><th>İl</th><th>Bölge</th><th>Yönetici</th><th>Satış</th></tr></thead><tbody>${detRows}</tbody></table></div>`;
   drawLiveDayChart();
@@ -3058,21 +3083,23 @@ function renderLiveDayDetail(){
 
 function drawLiveDayChart(){
   const el=document.getElementById('liveDayChart'); if(!el||typeof echarts==='undefined') return;
-  const dim=new Date(liveYear,liveMonth,0).getDate(), prefix=liveYear+'-'+livePad(liveMonth)+'-';
-  const tot=new Array(dim).fill(0);
-  liveMonthRows.forEach(r=>{ const d=parseSaleDate(r); if(d) tot[+d.slice(8)-1]+=Number(r['Satış'])||0; });
+  const months=liveSelMonths(), multi=months.length>1;
+  const keys=multi?months:Array.from({length:new Date(+months[0].slice(0,4),+months[0].slice(5,7),0).getDate()},(_,i)=>months[0]+'-'+livePad(i+1));
+  const len=multi?7:10, sum={};
+  liveMonthRows.forEach(r=>{ const d=parseSaleDate(r); if(d){ const k=d.slice(0,len); sum[k]=(sum[k]||0)+(Number(r['Satış'])||0); } });
+  const tot=keys.map(k=>sum[k]||0);
   const c=chartInit('liveDayChart');
   c.setOption({
-    tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:ps=>{ const q=ps[0]; return q.name+' '+LIVE_MONTHS[liveMonth-1]+' '+liveYear+'<br/>Satış: <b>'+liveFmt(q.value)+'</b>'; }},
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'},formatter:ps=>{ const i=ps[0].dataIndex; return (multi?liveMonthName(keys[i]):(i+1)+' '+liveMonthName(months[0]))+'<br/>Satış: <b>'+liveFmt(ps[0].value)+'</b>'; }},
     grid:{left:62,right:15,top:28,bottom:30},
-    xAxis:{type:'category',data:tot.map((_,i)=>String(i+1)),axisLabel:{fontSize:11}},
+    xAxis:{type:'category',data:keys.map(k=>multi?LIVE_MONTHS[+k.slice(5,7)-1].slice(0,3)+' '+k.slice(2,4):String(+k.slice(8))),axisLabel:{fontSize:11}},
     yAxis:{type:'value',axisLabel:{fontSize:11,formatter:v=>compact(v)}},
-    series:[{type:'bar',barMaxWidth:28,
-      data:tot.map((v,i)=>({value:v,itemStyle:{color:liveSelDays.has(prefix+livePad(i+1))?'#3b82f6':'#16b364'}})),
+    series:[{type:'bar',barMaxWidth:multi?56:28,
+      data:tot.map((v,i)=>({value:v,itemStyle:{color:!multi&&liveSelDays.has(keys[i])?'#3b82f6':'#16b364'}})),
       label:{show:true,position:'top',fontSize:10,formatter:q=>q.value?liveFmt(q.value):''}}]
   });
   c.off('click');
-  c.on('click',q=>{ if(tot[q.dataIndex]!==0) liveSelectDay(prefix+livePad(q.dataIndex+1)); });
+  if(!multi) c.on('click',q=>{ if(tot[q.dataIndex]!==0) liveSelectDay(keys[q.dataIndex]); });
 }
 window.addEventListener('resize',()=>{ try{ const e=document.getElementById('liveDayChart'); const c=e&&typeof echarts!=='undefined'?echarts.getInstanceByDom(e):null; if(c) c.resize(); }catch(x){} });
 
@@ -3110,7 +3137,7 @@ function hideLivePage(){
   window.logout=function(){
     const lp=document.getElementById('livePageContent');
     if(lp&&!lp.classList.contains('hidden')) showDashboardPage();
-    liveYear=null; liveMonth=null; liveSelDays.clear();
+    liveYear=null; liveSel.clear(); liveSelDays.clear();
     return lo.apply(this,arguments);
   };
 })();
@@ -3123,6 +3150,7 @@ function hideLivePage(){
 .live-nav{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
 .live-nav select{padding:8px 10px;border:1px solid #d0d5dd;border-radius:8px;font-size:13px;background:#fff}
 .live-card{background:#fff;border:1px solid #eef1f4;border-radius:12px;padding:16px 18px;margin-bottom:12px;box-shadow:var(--shadow);overflow:auto}
+.live-months{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}.lm{padding:8px 13px;border-radius:999px;border:1px solid var(--border);background:#fff;color:var(--text);font-size:13px;font-weight:600;cursor:pointer}.lm.on{background:#16b364;border-color:#16b364;color:#fff}.lm.nodata{opacity:.45}.lm.all{border-style:dashed}.lc-month+.lc-month{margin-top:22px;border-top:1px solid var(--border);padding-top:16px}
 .lc-title{font-size:15px;font-weight:700;margin-bottom:4px}.lc-sub{font-size:12px;color:var(--muted);margin-bottom:12px}
 .lc-grid{display:grid;grid-template-columns:repeat(7,minmax(112px,1fr)) minmax(100px,.8fr);gap:6px;min-width:960px}
 .lc-h{font-size:11px;font-weight:700;color:#667085;text-align:center;padding:6px 0;text-transform:uppercase}
